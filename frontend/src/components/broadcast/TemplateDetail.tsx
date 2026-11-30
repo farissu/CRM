@@ -1,40 +1,33 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, MessageSquare, Copy, Check } from 'lucide-react';
-import type { MessageTemplate, TemplateStatus } from '@/types';
+import clsx from 'clsx';
+import { Copy, Check } from 'lucide-react';
+import type { MessageTemplate } from '@/types';
 import { templateApi } from '@/lib/api';
+import PageHeader from '@/components/ui/PageHeader';
 import TemplateMessagePreview from './TemplateMessagePreview';
+import {
+  BTN_GHOST,
+  BackButton,
+  CARD_CLASS,
+  DetailList,
+  ICON_STROKE,
+  LANGUAGE_LABELS,
+  QUALITY_STATUS,
+  StatusBadge,
+  TEMPLATE_STATUS,
+  TemplatePreviewPanel,
+  ViewShell,
+  formatCategory,
+} from './broadcastUi';
 
 interface TemplateDetailProps {
   template: MessageTemplate;
   onBack: () => void;
 }
 
-const STATUS_COLORS: Record<TemplateStatus, string> = {
-  APPROVED: 'bg-green-100 text-green-700',
-  PENDING: 'bg-yellow-100 text-yellow-700',
-  REJECTED: 'bg-red-100 text-red-700',
-  PAUSED: 'bg-gray-100 text-gray-600',
-  DISABLED: 'bg-gray-100 text-gray-400',
-};
-
-const QUALITY_COLORS: Record<string, string> = {
-  GREEN: 'bg-green-100 text-green-700',
-  YELLOW: 'bg-yellow-100 text-yellow-700',
-  RED: 'bg-red-100 text-red-700',
-  UNKNOWN: 'bg-gray-100 text-gray-500',
-};
-
-const LANGUAGE_LABELS: Record<string, string> = {
-  id: 'Indonesian',
-  en_US: 'English (US)',
-  en: 'English',
-};
-
-function formatLabel(value: string): string {
-  return value.charAt(0) + value.slice(1).toLowerCase();
-}
+const COPIED_RESET_MS = 2000;
 
 export default function TemplateDetail({ template, onBack }: TemplateDetailProps) {
   const [wabaId, setWabaId] = useState<string | null>(null);
@@ -66,75 +59,56 @@ export default function TemplateDetail({ template, onBack }: TemplateDetailProps
     if (!headerMediaUrl) return;
     void navigator.clipboard.writeText(headerMediaUrl).then(() => {
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), COPIED_RESET_MS);
     });
   };
 
-  const quality = template.qualityScore ?? 'UNKNOWN';
+  const quality = QUALITY_STATUS[template.qualityScore ?? 'UNKNOWN'] ?? QUALITY_STATUS.UNKNOWN;
+  const status = TEMPLATE_STATUS[template.status];
+  const mono = (value: string | null) => <span className="font-mono text-xs tnum">{value ?? '—'}</span>;
 
   const rows: [string, React.ReactNode][] = [
-    ['WABA ID', wabaId ?? '—'],
-    ['Category', formatLabel(template.category)],
-    ['Language', LANGUAGE_LABELS[template.language] ?? template.language],
-    [
-      'Quality',
-      <span key="quality" className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${QUALITY_COLORS[quality] ?? QUALITY_COLORS.UNKNOWN}`}>
-        {formatLabel(quality)}
-      </span>,
-    ],
-    ['Broadcast Price', '—'],
-    ['Namespace', namespace ?? '—'],
-    ['Checker Template By', '—'],
-    ['Created By', 'Sharing Happiness'],
-    ['Reason Rejected', template.rejectedReason ?? '—'],
+    ['Status', <StatusBadge key="status" tone={status?.tone ?? 'neutral'}>{status?.label ?? template.status}</StatusBadge>],
+    ['WABA ID', mono(wabaId)],
+    ['Kategori', formatCategory(template.category)],
+    ['Bahasa', LANGUAGE_LABELS[template.language] ?? template.language],
+    ['Kualitas', <StatusBadge key="quality" tone={quality.tone}>{quality.label}</StatusBadge>],
+    ['Harga broadcast', '—'],
+    ['Namespace', mono(namespace)],
+    ['Diperiksa oleh', '—'],
+    ['Dibuat oleh', 'Sharing Happiness'],
+    ['Alasan ditolak', template.rejectedReason ?? '—'],
   ];
 
   return (
-    <div className="p-8">
-      <div className="flex items-center gap-1.5 text-sm text-gray-400 mb-4">
-        <button onClick={onBack} className="flex items-center gap-1 text-[#597ea3] font-semibold hover:opacity-80 transition-opacity">
-          <ChevronLeft className="w-4 h-4" />
-          WhatsApp Template
-        </button>
-        <span>&gt;</span>
-        <span className="font-semibold text-gray-700">Template Details</span>
-      </div>
-
-      <div className="bg-white rounded-xl border border-gray-200 flex items-center gap-3 px-5 py-4 mb-6">
-        <div className="w-9 h-9 rounded-full bg-green-500 flex items-center justify-center shrink-0">
-          <MessageSquare className="w-4 h-4 text-white" />
-        </div>
-        <h2 className="text-lg font-bold text-gray-900">{template.name}</h2>
-        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_COLORS[template.status]}`}>
-          {formatLabel(template.status)}
-        </span>
-      </div>
-
-      <div className="grid grid-cols-[1fr_320px] gap-6 items-start">
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden text-sm">
-          {rows.map(([k, v]) => (
-            <div key={k} className="flex border-b border-gray-100 last:border-0">
-              <div className="px-5 py-3 text-gray-500 w-48 shrink-0">{k}</div>
-              <div className="px-5 py-3 font-semibold text-gray-800">{v}</div>
-            </div>
-          ))}
+    <ViewShell
+      header={
+        <PageHeader
+          title={template.name}
+          subtitle="Detail template WhatsApp"
+          actions={<BackButton label="Daftar template" onClick={onBack} />}
+        />
+      }
+    >
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+        <div className={clsx(CARD_CLASS, 'overflow-hidden')}>
+          <DetailList rows={rows} />
         </div>
 
-        <div className="bg-[#ede7dc] rounded-xl p-4 sticky top-0">
-          <div className="flex items-center justify-between mb-3">
-            <p className="font-bold text-gray-800">Preview</p>
-            {isResolvableMediaUrl && (
-              <button onClick={handleCopyMediaLink} className="flex items-center gap-1.5 text-xs font-semibold text-[#597ea3] hover:opacity-80 transition-opacity">
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? 'Copied!' : 'Copy Media Link'}
+        <TemplatePreviewPanel
+          className="lg:sticky lg:top-0"
+          action={
+            isResolvableMediaUrl && (
+              <button type="button" onClick={handleCopyMediaLink} className={clsx(BTN_GHOST, 'h-6 text-xs')}>
+                {copied ? <Check className="w-3.5 h-3.5" strokeWidth={ICON_STROKE} /> : <Copy className="w-3.5 h-3.5" strokeWidth={ICON_STROKE} />}
+                {copied ? 'Tersalin' : 'Salin tautan media'}
               </button>
-            )}
-          </div>
-          <div className="bg-white rounded-xl shadow-sm p-4 min-h-[80px]">
-            <TemplateMessagePreview components={template.components} />
-          </div>
-        </div>
+            )
+          }
+        >
+          <TemplateMessagePreview components={template.components} />
+        </TemplatePreviewPanel>
       </div>
-    </div>
+    </ViewShell>
   );
 }

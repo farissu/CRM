@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import clsx from 'clsx';
 import { X } from 'lucide-react';
+import { BTN_PRIMARY, BTN_SECONDARY, ICON_BUTTON, ICON_STROKE, INPUT_CLASS, LABEL_CLASS } from './broadcastUi';
 
 interface CreateBroadcastModalProps {
   isOpen: boolean;
@@ -32,63 +34,85 @@ export default function CreateBroadcastModal({ isOpen, onCancel, onNext }: Creat
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40" onClick={handleClose} />
-      <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-2xl shadow-soft max-w-md w-full p-6">
-          <div className="flex items-center justify-between mb-5">
-            <h3 className="text-lg font-bold text-gray-900">Create Broadcast Message</h3>
-            <button onClick={handleClose} className="text-gray-400 hover:text-gray-600 transition-colors">
-              <X className="w-5 h-5" />
+      <div className="fixed inset-0 bg-black/30 z-40" onClick={handleClose} />
+      <div className="fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-broadcast-title"
+          className="pointer-events-auto bg-white rounded-2xl border border-line shadow-float max-w-md w-full overflow-hidden"
+        >
+          <div className="flex items-center justify-between px-5 h-14 border-b border-line">
+            <h3 id="create-broadcast-title" className="text-base font-medium text-ink">Buat broadcast</h3>
+            <button type="button" onClick={handleClose} className={ICON_BUTTON} aria-label="Tutup">
+              <X className="w-4 h-4" strokeWidth={ICON_STROKE} />
             </button>
           </div>
 
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Broadcast Name</label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={name}
-                  onChange={e => setName(e.target.value.slice(0, MAX_LENGTH))}
-                  placeholder="Type your broadcast name"
-                  className="w-full px-4 py-3 pr-14 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm"
-                />
-                <span className="absolute right-3 bottom-2.5 text-xs text-gray-400">{name.length}/{MAX_LENGTH}</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Broadcast Label (Optional)</label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={label}
-                  onChange={e => setLabel(e.target.value.slice(0, MAX_LENGTH))}
-                  placeholder="Type your broadcast label"
-                  className="w-full px-4 py-3 pr-14 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm"
-                />
-                <span className="absolute right-3 bottom-2.5 text-xs text-gray-400">{label.length}/{MAX_LENGTH}</span>
-              </div>
-            </div>
+          <div className="px-5 py-5 space-y-4">
+            <CountedField
+              id="broadcast-name"
+              label="Nama broadcast"
+              value={name}
+              onChange={setName}
+              placeholder="Contoh: Promo akhir tahun"
+              autoFocus
+            />
+            <CountedField
+              id="broadcast-label"
+              label="Label broadcast"
+              optional
+              value={label}
+              onChange={setLabel}
+              placeholder="Contoh: Desember"
+            />
           </div>
 
-          <div className="flex gap-3 justify-center mt-6">
-            <button
-              onClick={handleClose}
-              className="px-6 py-2.5 rounded-lg text-sm font-semibold text-gray-600 border border-gray-300 hover:bg-gray-50 transition-all"
-            >
-              Cancel
+          <div className="flex justify-end gap-2 px-5 py-4 border-t border-line">
+            <button type="button" onClick={handleClose} className={BTN_SECONDARY}>
+              Batal
             </button>
-            <button
-              onClick={handleNext}
-              disabled={!name.trim()}
-              className="px-8 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#597ea3] hover:bg-[#416180] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-            >
-              Next
+            <button type="button" onClick={handleNext} disabled={!name.trim()} className={BTN_PRIMARY}>
+              Lanjut
             </button>
           </div>
         </div>
       </div>
     </>
+  );
+}
+
+interface CountedFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  optional?: boolean;
+  autoFocus?: boolean;
+}
+
+function CountedField({ id, label, value, onChange, placeholder, optional, autoFocus }: CountedFieldProps) {
+  return (
+    <div>
+      <label htmlFor={id} className={LABEL_CLASS}>
+        {label}
+        {optional && <span className="font-normal text-ink-3"> (opsional)</span>}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type="text"
+          value={value}
+          onChange={e => onChange(e.target.value.slice(0, MAX_LENGTH))}
+          placeholder={placeholder}
+          autoFocus={autoFocus}
+          className={clsx(INPUT_CLASS, 'pr-16')}
+        />
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] tnum text-ink-3">
+          {value.length}/{MAX_LENGTH}
+        </span>
+      </div>
+    </div>
   );
 }

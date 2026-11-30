@@ -1,16 +1,32 @@
 import React, { useEffect, useState } from 'react';
-import { X, Clock } from 'lucide-react';
+import clsx from 'clsx';
+import { Check, X } from 'lucide-react';
 import { autoReplyApi } from '@/lib/api';
 import type { AutoReplySettings } from '@/types';
+import Switch from '../Switch';
+import {
+  BUTTON_PRIMARY,
+  CARD,
+  ICON,
+  ICON_BUTTON,
+  ICON_STROKE,
+  INPUT,
+  LABEL,
+  NOTICE_ERROR,
+  NOTICE_SUCCESS,
+  SECTION_DESCRIPTION,
+  SECTION_TITLE,
+  TEXTAREA,
+} from '../formStyles';
 
 const DAY_OPTIONS = [
-  { value: 1, label: 'Monday' },
-  { value: 2, label: 'Tuesday' },
-  { value: 3, label: 'Wednesday' },
-  { value: 4, label: 'Thursday' },
-  { value: 5, label: 'Friday' },
-  { value: 6, label: 'Saturday' },
-  { value: 0, label: 'Sunday' },
+  { value: 1, label: 'Senin' },
+  { value: 2, label: 'Selasa' },
+  { value: 3, label: 'Rabu' },
+  { value: 4, label: 'Kamis' },
+  { value: 5, label: 'Jumat' },
+  { value: 6, label: 'Sabtu' },
+  { value: 0, label: 'Minggu' },
 ];
 
 const EMPTY_SETTINGS: AutoReplySettings = {
@@ -40,7 +56,7 @@ export default function AutoReplyTab() {
       const response = await autoReplyApi.getSettings();
       setSettings(response.settings);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load auto-reply settings');
+      setError(err instanceof Error ? err.message : 'Gagal memuat pengaturan balasan otomatis');
     } finally {
       setLoading(false);
     }
@@ -70,7 +86,7 @@ export default function AutoReplyTab() {
       setSettings(response.settings);
       setSaved(true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to save auto-reply settings';
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan balasan otomatis';
       setError((err as { response?: { data?: { error?: string } } }).response?.data?.error ?? msg);
     } finally {
       setSaving(false);
@@ -78,113 +94,119 @@ export default function AutoReplyTab() {
   };
 
   if (loading) {
-    return <p className="text-gray-500 text-sm">Loading settings...</p>;
+    return <p className="text-sm text-ink-3">Memuat pengaturan…</p>;
   }
 
   return (
-    <div className="max-w-3xl">
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold text-saas-text-primary">Auto-Reply Outside Business Hours</h2>
-        <p className="text-gray-600 mt-1">
-          Send an automatic reply to customers who message outside business hours. The conversation still
-          appears under the &quot;Awaiting Reply&quot; tab so admins can follow up.
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h2 className={SECTION_TITLE}>Balasan otomatis di luar jam kerja</h2>
+        <p className={SECTION_DESCRIPTION}>
+          Pelanggan yang menghubungi di luar jam kerja menerima balasan otomatis. Percakapannya tetap muncul di
+          tab Menunggu balasan agar tim bisa menindaklanjuti.
         </p>
       </div>
 
       {error && (
-        <div className="bg-red-50 border-2 border-red-200 rounded-xl p-4 mb-4 flex items-center gap-3">
-          <X className="w-5 h-5 text-red-500 flex-shrink-0" />
-          <p className="text-red-800 font-semibold">{error}</p>
-          <button onClick={() => setError(null)} className="ml-auto text-red-500"><X className="w-4 h-4" /></button>
+        <div className={NOTICE_ERROR}>
+          <span className="flex-1">{error}</span>
+          <button type="button" onClick={() => setError(null)} className={ICON_BUTTON} aria-label="Tutup">
+            <X className={ICON} strokeWidth={ICON_STROKE} />
+          </button>
         </div>
       )}
 
       {saved && (
-        <div className="bg-green-50 border-2 border-green-200 rounded-xl p-4 mb-4">
-          <p className="text-green-800 font-semibold">Settings saved successfully</p>
+        <div className={NOTICE_SUCCESS}>
+          <Check className={ICON} strokeWidth={ICON_STROKE} />
+          Pengaturan tersimpan
         </div>
       )}
 
-      <div className="bg-white border-2 border-saas-border rounded-2xl p-6 space-y-6">
-        <label className="flex items-center gap-3 cursor-pointer w-fit">
-          <input
-            type="checkbox"
-            checked={settings.isEnabled}
-            onChange={(e) => setSettings((prev) => ({ ...prev, isEnabled: e.target.checked }))}
-            className="w-5 h-5 accent-saas-primary-blue"
-          />
-          <span className="font-semibold text-saas-text-primary">Enable auto-reply</span>
-        </label>
+      <section className={`${CARD} space-y-6`}>
+        <Switch
+          checked={settings.isEnabled}
+          onChange={(isEnabled) => setSettings((prev) => ({ ...prev, isEnabled }))}
+          label="Aktifkan balasan otomatis"
+          isLabelVisible
+        />
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">Working Days</label>
+          <span className={LABEL}>Hari kerja</span>
           <div className="flex flex-wrap gap-2">
-            {DAY_OPTIONS.map((day) => (
-              <button
-                key={day.value}
-                type="button"
-                onClick={() => toggleDay(day.value)}
-                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 ${
-                  settings.workingDays.includes(day.value)
-                    ? 'bg-saas-primary-blue text-white shadow-soft-sm'
-                    : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                }`}
-              >
-                {day.label}
-              </button>
-            ))}
+            {DAY_OPTIONS.map((day) => {
+              const isSelected = settings.workingDays.includes(day.value);
+              return (
+                <button
+                  key={day.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => toggleDay(day.value)}
+                  className={clsx(
+                    'h-8 px-3 rounded-lg text-sm border transition-colors duration-150 ease-out',
+                    isSelected
+                      ? 'bg-accent-soft text-accent-strong border-accent/30 font-medium'
+                      : 'bg-white text-ink-2 border-line hover:bg-surface-raised'
+                  )}
+                >
+                  {day.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">Start Time</label>
-            <div className="relative">
-              <Clock className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+        <div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="auto-reply-start" className={LABEL}>Jam mulai</label>
               <input
+                id="auto-reply-start"
                 type="time"
                 value={settings.startTime}
                 onChange={(e) => setSettings((prev) => ({ ...prev, startTime: e.target.value }))}
-                className="w-full pl-11 pr-4 py-3 border-2 border-saas-border rounded-xl focus:border-saas-primary-blue focus:outline-none transition-all duration-200 font-medium"
+                className={`${INPUT} font-mono tnum`}
               />
             </div>
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">End Time</label>
-            <div className="relative">
-              <Clock className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+            <div>
+              <label htmlFor="auto-reply-end" className={LABEL}>Jam selesai</label>
               <input
+                id="auto-reply-end"
                 type="time"
                 value={settings.endTime}
                 onChange={(e) => setSettings((prev) => ({ ...prev, endTime: e.target.value }))}
-                className="w-full pl-11 pr-4 py-3 border-2 border-saas-border rounded-xl focus:border-saas-primary-blue focus:outline-none transition-all duration-200 font-medium"
+                className={`${INPUT} font-mono tnum`}
               />
             </div>
           </div>
+          <p className="text-xs text-ink-3 mt-2">
+            Di luar hari dan jam ini, pesan masuk dibalas otomatis, paling banyak sekali per 24 jam untuk setiap percakapan.
+          </p>
         </div>
-        <p className="text-xs text-gray-500 -mt-3">
-          Outside these days &amp; hours, incoming messages will be replied to automatically (at most once per 24 hours per conversation).
-        </p>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">Auto-Reply Message</label>
+          <label htmlFor="auto-reply-message" className={LABEL}>Pesan balasan otomatis</label>
           <textarea
+            id="auto-reply-message"
             value={settings.message}
             onChange={(e) => setSettings((prev) => ({ ...prev, message: e.target.value }))}
-            placeholder="Example: Thank you for contacting us. We're currently outside our business hours (09:00-17:00, Monday-Friday). Our team will reply to your message as soon as possible."
+            placeholder="Terima kasih telah menghubungi kami. Saat ini di luar jam kerja (09.00–17.00, Senin–Jumat). Tim kami akan membalas secepatnya."
             rows={5}
-            className="w-full px-4 py-3 border-2 border-saas-border rounded-xl focus:border-saas-primary-blue focus:outline-none transition-all duration-200 font-medium resize-none"
+            className={TEXTAREA}
           />
         </div>
 
-        <button
-          onClick={() => void handleSave()}
-          disabled={saving || (settings.isEnabled && !settings.message.trim())}
-          className="bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white px-6 py-3 rounded-xl font-semibold hover:scale-102 transition-all duration-200 shadow-soft-sm disabled:opacity-50 disabled:hover:scale-100"
-        >
-          {saving ? 'Saving...' : 'Save Settings'}
-        </button>
-      </div>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={saving || (settings.isEnabled && !settings.message.trim())}
+            className={BUTTON_PRIMARY}
+          >
+            {saving ? 'Menyimpan…' : 'Simpan pengaturan'}
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

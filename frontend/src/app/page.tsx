@@ -70,10 +70,10 @@ export default function HomePage() {
 
   if (checkingAuth) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-saas-bg">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-14 w-14 border-4 border-saas-primary-blue border-t-transparent mx-auto mb-4"></div>
-          <p className="text-saas-text-primary font-semibold">Loading...</p>
+      <div className="flex h-dvh items-center justify-center bg-surface-page">
+        <div className="flex items-center gap-3" role="status">
+          <div className="animate-spin rounded-full h-5 w-5 border-2 border-line border-t-accent-strong" />
+          <p className="text-sm text-ink-3">Memuat</p>
         </div>
       </div>
     );

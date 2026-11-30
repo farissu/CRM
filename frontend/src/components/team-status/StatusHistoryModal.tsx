@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { formatDistanceStrict, format } from 'date-fns';
+import { id as idLocale } from 'date-fns/locale';
 import { agentApi } from '@/lib/api';
 import type { AgentStatusLog } from '@/types';
 
@@ -11,10 +12,11 @@ interface StatusHistoryModalProps {
 }
 
 const PAGE_SIZE = 20;
+const ICON_STROKE = 1.5;
 
 function formatDuration(startedAt: string, endedAt: string | null): string {
   const end = endedAt ? new Date(endedAt) : new Date();
-  return formatDistanceStrict(new Date(startedAt), end);
+  return formatDistanceStrict(new Date(startedAt), end, { locale: idLocale });
 }
 
 export default function StatusHistoryModal({ agentId, agentName, onClose }: StatusHistoryModalProps) {
@@ -35,7 +37,8 @@ export default function StatusHistoryModal({ agentId, agentName, onClose }: Stat
         setLogs(response.logs);
         setTotal(response.total);
       } catch (err: unknown) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load history');
+        console.error('Failed to load status history:', err);
+        if (!cancelled) setError('Gagal memuat riwayat. Silakan coba lagi.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -48,71 +51,84 @@ export default function StatusHistoryModal({ agentId, agentName, onClose }: Stat
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-soft max-w-lg w-full max-h-[80vh] flex flex-col">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-saas-border">
-          <div>
-            <h3 className="text-lg font-bold text-saas-text-primary">Activity History</h3>
-            <p className="text-sm text-gray-500">{agentName}</p>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Riwayat aktivitas ${agentName}`}
+        className="bg-white rounded-2xl border border-line shadow-float max-w-lg w-full max-h-[80vh] flex flex-col overflow-hidden"
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line">
+          <div className="min-w-0">
+            <h3 className="text-[15px] leading-6 font-medium text-ink">Riwayat aktivitas</h3>
+            <p className="text-xs text-ink-3 truncate">{agentName}</p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-xl transition-colors">
-            <X className="w-5 h-5 text-gray-500" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-ink-3 hover:bg-surface-raised hover:text-ink transition-colors duration-150 ease-out"
+          >
+            <X className="w-4 h-4" strokeWidth={ICON_STROKE} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-3">
-          {error && <p className="text-red-600 text-sm font-medium">{error}</p>}
+        <div className="flex-1 overflow-y-auto px-6 py-2">
+          {error && <p className="text-red-600 text-sm py-4">{error}</p>}
 
-          {loading && <p className="text-gray-500 text-sm">Loading history...</p>}
+          {loading && <p className="text-ink-3 text-sm py-4">Memuat riwayat</p>}
 
           {!loading && logs.length === 0 && !error && (
-            <div className="text-center py-8">
-              <Clock className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-              <p className="text-gray-500 text-sm">No status history yet</p>
+            <div className="text-center py-10">
+              <Clock className="w-6 h-6 text-ink-3 mx-auto mb-2" strokeWidth={ICON_STROKE} />
+              <p className="text-ink-2 text-sm">Belum ada riwayat status</p>
             </div>
           )}
 
-          {logs.map((log) => (
-            <div key={log.id} className="flex items-center gap-3 p-3 rounded-xl border border-saas-border">
-              <span
-                className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${log.status === 'ACTIVE' ? 'bg-green-500' : 'bg-gray-400'}`}
-              />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-sm text-saas-text-primary">
-                    {log.status === 'ACTIVE' ? 'Active' : 'Offline'}
-                  </span>
-                  <span className="text-xs text-gray-400">
-                    {log.source === 'MANUAL' ? 'manual' : 'automatic'}
-                  </span>
+          <ul className="divide-y divide-line">
+            {logs.map((log) => (
+              <li key={log.id} className="flex items-center gap-3 h-14">
+                <span
+                  className={`w-2 h-2 rounded-full flex-shrink-0 ${log.status === 'ACTIVE' ? 'bg-green-600' : 'bg-gray-400'}`}
+                  aria-hidden
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-sm text-ink">{log.status === 'ACTIVE' ? 'Online' : 'Offline'}</span>
+                    <span className="text-xs text-ink-3">{log.source === 'MANUAL' ? 'manual' : 'otomatis'}</span>
+                  </div>
+                  <p className="font-mono text-[11px] text-ink-3 tnum">
+                    {format(new Date(log.startedAt), 'dd MMM yyyy, HH:mm', { locale: idLocale })}
+                    {log.endedAt ? ` – ${format(new Date(log.endedAt), 'HH:mm')}` : ' – sekarang'}
+                  </p>
                 </div>
-                <p className="text-xs text-gray-500">
-                  {format(new Date(log.startedAt), 'dd MMM yyyy, HH:mm')}
-                  {log.endedAt ? ` – ${format(new Date(log.endedAt), 'HH:mm')}` : ' – now'}
-                </p>
-              </div>
-              <span className="text-xs font-semibold text-gray-600 flex-shrink-0">
-                {formatDuration(log.startedAt, log.endedAt)}
-              </span>
-            </div>
-          ))}
+                <span className="font-mono text-xs text-ink-2 flex-shrink-0 tnum">
+                  {formatDuration(log.startedAt, log.endedAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4 border-t border-saas-border">
+          <div className="flex items-center justify-between px-6 py-3 border-t border-line">
             <button
+              type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="p-2 rounded-lg border border-saas-border disabled:opacity-40 hover:bg-gray-50"
+              aria-label="Halaman sebelumnya"
+              className="w-8 h-8 flex items-center justify-center rounded-lg border border-line text-ink-2 disabled:opacity-40 hover:bg-surface-raised transition-colors duration-150 ease-out"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" strokeWidth={ICON_STROKE} />
             </button>
-            <span className="text-sm text-gray-600 font-medium">Page {page} of {totalPages}</span>
+            <span className="text-xs text-ink-2 tnum">Halaman {page} dari {totalPages}</span>
             <button
+              type="button"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="p-2 rounded-lg border border-saas-border disabled:opacity-40 hover:bg-gray-50"
+              aria-label="Halaman berikutnya"
+              className="w-8 h-8 flex items-center justify-center rounded-lg border border-line text-ink-2 disabled:opacity-40 hover:bg-surface-raised transition-colors duration-150 ease-out"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" strokeWidth={ICON_STROKE} />
             </button>
           </div>
         )}

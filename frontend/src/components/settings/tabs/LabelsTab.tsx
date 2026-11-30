@@ -1,14 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, X, Tag } from 'lucide-react';
+import { Plus, X, Tag, Trash2 } from 'lucide-react';
+import clsx from 'clsx';
 import type { Label } from '@/types';
 import { labelApi } from '@/lib/api';
 import { PREDEFINED_COLORS } from '../settingsUtils';
 import ConfirmDialog from '../../chat/ConfirmDialog';
+import {
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  CARD,
+  CARD_TITLE,
+  ICON,
+  ICON_BUTTON,
+  ICON_BUTTON_DANGER,
+  ICON_STROKE,
+  INPUT,
+  LABEL,
+  NOTICE_ERROR,
+  SECTION_DESCRIPTION,
+  SECTION_TITLE,
+} from '../formStyles';
+
+const DEFAULT_LABEL_COLOR = '#3B82F6';
 
 export default function LabelsTab() {
   const [labels, setLabels] = useState<Label[]>([]);
   const [newLabelName, setNewLabelName] = useState('');
-  const [newLabelColor, setNewLabelColor] = useState('#3B82F6');
+  const [newLabelColor, setNewLabelColor] = useState(DEFAULT_LABEL_COLOR);
   const [isAdding, setIsAdding] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +43,7 @@ export default function LabelsTab() {
       const response = await labelApi.getLabels();
       setLabels(response.labels);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load labels');
+      setError(err instanceof Error ? err.message : 'Gagal memuat label');
     } finally {
       setLoading(false);
     }
@@ -39,10 +57,10 @@ export default function LabelsTab() {
       const response = await labelApi.createLabel({ name: newLabelName.trim(), color: newLabelColor });
       setLabels([...labels, response.label]);
       setNewLabelName('');
-      setNewLabelColor('#3B82F6');
+      setNewLabelColor(DEFAULT_LABEL_COLOR);
       setIsAdding(false);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to create label';
+      const msg = err instanceof Error ? err.message : 'Gagal membuat label';
       setError((err as { response?: { data?: { error?: string } } }).response?.data?.error ?? msg);
     } finally {
       setLoading(false);
@@ -56,7 +74,7 @@ export default function LabelsTab() {
       await labelApi.deleteLabel(id);
       setLabels(labels.filter(label => label.id !== id));
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to delete label';
+      const msg = err instanceof Error ? err.message : 'Gagal menghapus label';
       setError((err as { response?: { data?: { error?: string } } }).response?.data?.error ?? msg);
     } finally {
       setLoading(false);
@@ -64,123 +82,117 @@ export default function LabelsTab() {
     }
   };
 
+  const cancelAdd = () => {
+    setIsAdding(false);
+    setNewLabelName('');
+    setNewLabelColor(DEFAULT_LABEL_COLOR);
+  };
+
   return (
-    <div className="max-w-3xl">
-      <div className="flex items-center justify-between mb-6">
+    <div className="max-w-3xl space-y-6">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-saas-text-primary">Contact Labels</h2>
-          <p className="text-gray-600 mt-1">Create and manage labels to organize your contacts</p>
+          <h2 className={SECTION_TITLE}>Label kontak</h2>
+          <p className={SECTION_DESCRIPTION}>Kelompokkan kontak dan percakapan dengan label</p>
         </div>
         {!isAdding && (
-          <button
-            onClick={() => setIsAdding(true)}
-            className="bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white px-5 py-2.5 rounded-xl font-semibold hover:scale-105 transition-all duration-200 shadow-soft-sm flex items-center gap-2"
-          >
-            <Plus className="w-5 h-5" />
-            Add Label
+          <button type="button" onClick={() => setIsAdding(true)} className={BUTTON_PRIMARY}>
+            <Plus className={ICON} strokeWidth={ICON_STROKE} />
+            Tambah label
           </button>
         )}
       </div>
 
       {error && (
-        <div className="bg-red-50 border-2 border-red-200 rounded-xl p-4 mb-4 flex items-center gap-3">
-          <X className="w-5 h-5 text-red-500 flex-shrink-0" />
-          <p className="text-red-800 font-semibold">{error}</p>
-          <button onClick={() => setError(null)} className="ml-auto text-red-500">
-            <X className="w-4 h-4" />
+        <div className={NOTICE_ERROR}>
+          <span className="flex-1">{error}</span>
+          <button type="button" onClick={() => setError(null)} className={ICON_BUTTON} aria-label="Tutup">
+            <X className={ICON} strokeWidth={ICON_STROKE} />
           </button>
         </div>
       )}
 
       {isAdding && (
-        <div className="bg-white border-2 border-saas-primary-blue rounded-2xl p-6 mb-6 shadow-soft">
-          <h3 className="text-lg font-bold text-saas-text-primary mb-4">New Label</h3>
+        <section className={CARD}>
+          <h3 className={`${CARD_TITLE} mb-4`}>Label baru</h3>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Label Name</label>
+              <label htmlFor="label-name" className={LABEL}>Nama label</label>
               <input
+                id="label-name"
                 type="text"
                 value={newLabelName}
                 onChange={(e) => setNewLabelName(e.target.value)}
-                placeholder="e.g., VIP, Priority, Follow Up"
-                className="w-full px-4 py-3 border-2 border-saas-border rounded-xl focus:border-saas-primary-blue focus:outline-none transition-all duration-200 font-medium"
+                placeholder="VIP, Prioritas, Tindak lanjut"
+                className={INPUT}
                 autoFocus
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Color</label>
-              <div className="flex gap-3">
+              <span className={LABEL}>Warna</span>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Warna label">
                 {PREDEFINED_COLORS.map((color) => (
                   <button
                     key={color}
+                    type="button"
+                    role="radio"
+                    aria-checked={newLabelColor === color}
+                    aria-label={color}
                     onClick={() => setNewLabelColor(color)}
-                    className={`w-10 h-10 rounded-xl transition-all duration-200 hover:scale-110 ${
-                      newLabelColor === color ? 'ring-4 ring-offset-2 ring-saas-primary-blue' : ''
-                    }`}
+                    className={clsx(
+                      'w-8 h-8 rounded-lg flex items-center justify-center transition-colors duration-150',
+                      newLabelColor === color ? 'ring-2 ring-offset-2 ring-ink' : 'ring-1 ring-inset ring-black/10'
+                    )}
                     style={{ backgroundColor: color }}
                   />
                 ))}
               </div>
             </div>
-            <div className="flex gap-3 pt-2">
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={cancelAdd} className={BUTTON_SECONDARY}>Batal</button>
               <button
+                type="button"
                 onClick={() => void handleAddLabel()}
                 disabled={!newLabelName.trim() || loading}
-                className="flex-1 bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white px-5 py-3 rounded-xl font-semibold hover:scale-102 transition-all duration-200 shadow-soft-sm disabled:opacity-50 disabled:hover:scale-100"
+                className={BUTTON_PRIMARY}
               >
-                {loading ? 'Creating...' : 'Create Label'}
-              </button>
-              <button
-                onClick={() => { setIsAdding(false); setNewLabelName(''); setNewLabelColor('#3B82F6'); }}
-                className="px-5 py-3 border-2 border-saas-border rounded-xl font-semibold text-gray-700 hover:bg-gray-50 transition-all duration-200"
-              >
-                Cancel
+                {loading ? 'Menyimpan…' : 'Buat label'}
               </button>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="space-y-3">
-        {labels.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-2xl border-2 border-dashed border-saas-border">
-            <Tag className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-            <p className="text-gray-600 font-medium">No labels yet</p>
-            <p className="text-gray-500 text-sm mt-1">Create your first label to get started</p>
-          </div>
-        ) : (
-          labels.map((label) => (
-            <div
-              key={label.id}
-              className="bg-white rounded-2xl p-4 flex items-center justify-between hover:shadow-soft transition-all duration-200 border border-saas-border"
-            >
-              <div className="flex items-center gap-4">
-                <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center shadow-soft-sm"
-                  style={{ backgroundColor: label.color }}
-                >
-                  <Tag className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-lg text-saas-text-primary">{label.name}</h3>
-                  <p className="text-sm text-gray-500">{label.color}</p>
-                </div>
-              </div>
+      {labels.length === 0 ? (
+        <div className="text-center py-12 bg-white rounded-xl border border-dashed border-line">
+          <Tag className="w-6 h-6 text-ink-3 mx-auto mb-3" strokeWidth={ICON_STROKE} />
+          <p className="text-sm font-medium text-ink">Belum ada label</p>
+          <p className="text-sm text-ink-3 mt-1">Buat label pertama untuk mengelompokkan kontak</p>
+        </div>
+      ) : (
+        <ul className="bg-white rounded-xl border border-line divide-y divide-line">
+          {labels.map((label) => (
+            <li key={label.id} className="h-12 flex items-center gap-3 px-4">
+              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: label.color }} aria-hidden />
+              <span className="flex-1 min-w-0 text-sm text-ink truncate">{label.name}</span>
               <button
+                type="button"
                 onClick={() => setLabelToDelete(label)}
-                className="p-2 hover:bg-red-50 rounded-xl transition-all duration-200 text-red-500 hover:text-red-600"
+                className={ICON_BUTTON_DANGER}
+                aria-label={`Hapus label ${label.name}`}
+                title="Hapus label"
               >
-                <X className="w-5 h-5" />
+                <Trash2 className={ICON} strokeWidth={ICON_STROKE} />
               </button>
-            </div>
-          ))
-        )}
-      </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <ConfirmDialog
         isOpen={labelToDelete !== null}
-        title="Hapus Label"
-        message={`Yakin ingin menghapus label "${labelToDelete?.name}"? Tindakan ini tidak dapat dibatalkan.`}
+        title="Hapus label"
+        message={`Hapus label "${labelToDelete?.name}"? Tindakan ini tidak bisa dibatalkan.`}
         confirmText="Hapus"
         cancelText="Batal"
         onConfirm={() => labelToDelete && void handleDeleteLabel(labelToDelete.id)}

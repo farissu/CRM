@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { formatDistanceToNow } from 'date-fns';
+import { differenceInCalendarDays, format, isToday, isYesterday } from 'date-fns';
+import { id as localeId } from 'date-fns/locale';
 import type { Agent, Conversation, ConversationLabelCounts, ConversationStatusCounts, Label } from '@/types';
 import type { ConversationFilter, ConversationViewMode } from '@/hooks/useConversations';
 import clsx from 'clsx';
-import { ChevronDown } from 'lucide-react';
+import { Check, Search, Tag, X } from 'lucide-react';
 import { labelApi } from '@/lib/api';
+import { isAwaitingReply } from '@/lib/waiting';
+import Avatar from '@/components/ui/Avatar';
+import WaitingStamp from '@/components/ui/WaitingStamp';
 import AgentProfileBar from './AgentProfileBar';
 import ChannelIcon from '../common/ChannelIcon';
 
@@ -187,35 +191,32 @@ export default function ConversationSidebar({
   const loadMoreFooter = isSearchActive ? null : (
     <>
       {hasMore && <div ref={sentinelCallbackRef} className="h-1" />}
-      {loadingMore && (
-        <div className="py-4 flex justify-center">
-          <div className="animate-spin rounded-full h-6 w-6 border-2 border-saas-primary-blue border-t-transparent"></div>
-        </div>
-      )}
+      {loadingMore && <ListSpinner />}
     </>
   );
 
   return (
-    <div className="w-full md:w-96 bg-white border-r border-saas-border flex flex-col h-full shadow-soft-sm">
+    <div className="w-full md:w-96 bg-white border-r border-line flex flex-col h-full">
       {/* Header */}
-      <div className="bg-saas-secondary-blue text-white px-6 py-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-3xl font-bold leading-none">WAKU</h2>
-          <div className="flex items-center gap-2">
+      <div className="bg-white border-b border-line px-4 pt-4 pb-3">
+        <div className="flex items-center justify-between h-9">
+          <h2 className="text-xl font-medium text-ink leading-7">Percakapan</h2>
+          <div className="flex items-center gap-1">
             {/* Label Filter Button */}
             <div className="relative">
               <button
+                type="button"
                 onClick={() => setShowLabelDropdown(!showLabelDropdown)}
+                aria-label="Filter label"
+                aria-expanded={showLabelDropdown}
                 className={clsx(
-                  "w-10 h-10 rounded-2xl flex items-center justify-center transition-all duration-200 hover:scale-105 flex-shrink-0 relative",
-                  showLabelDropdown ? "bg-white/20" : "hover:bg-white/10"
+                  HEADER_ICON_BUTTON,
+                  showLabelDropdown || selectedLabelId ? 'bg-surface-raised text-ink' : 'text-ink-3 hover:bg-surface-raised hover:text-ink'
                 )}
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                </svg>
+                <Tag className="w-[18px] h-[18px]" strokeWidth={1.5} />
                 {selectedLabelId && (
-                  <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-saas-primary-blue"></span>
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-accent rounded-full ring-2 ring-white" aria-hidden />
                 )}
               </button>
 
@@ -228,67 +229,35 @@ export default function ConversationSidebar({
                     onClick={() => setShowLabelDropdown(false)}
                   />
                   {/* Dropdown Content */}
-                  <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-soft-lg border border-saas-border z-50 overflow-hidden">
-                    <div className="p-3 border-b border-saas-border bg-saas-bg">
-                      <h3 className="text-sm font-bold text-saas-text-primary">Filter by Label</h3>
-                    </div>
+                  <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-float border border-line z-50 overflow-hidden p-1">
+                    <p className="px-3 pt-2 pb-1 text-xs font-medium text-ink-3">Filter label</p>
                     <div className="max-h-80 overflow-y-auto">
-                      {/* All Labels Option */}
-                      <button
+                      <LabelFilterOption
+                        name="Semua label"
+                        selected={!selectedLabelId}
                         onClick={() => {
                           setSelectedLabelId(null);
                           setShowLabelDropdown(false);
                         }}
-                        className={clsx(
-                          "w-full px-4 py-3 text-left transition-colors duration-200 flex items-center gap-3",
-                          !selectedLabelId
-                            ? "bg-saas-primary-blue/10 text-saas-primary-blue font-semibold"
-                            : "hover:bg-gray-50 text-gray-700"
-                        )}
-                      >
-                        <div className="w-4 h-4 rounded border-2 border-gray-400 flex items-center justify-center">
-                          {!selectedLabelId && (
-                            <svg className="w-3 h-3 text-saas-primary-blue" fill="currentColor" viewBox="0 0 20 20">
-                              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                            </svg>
-                          )}
-                        </div>
-                        <span className="text-sm">All Labels</span>
-                      </button>
+                      />
 
-                      {/* Individual Labels */}
                       {labels.length === 0 ? (
-                        <div className="px-4 py-8 text-center text-sm text-gray-500">
-                          No labels yet.<br />Create labels in Settings.
+                        <div className="px-3 py-6 text-center text-sm text-ink-3">
+                          <p>Belum ada label</p>
+                          <p>Buat label di Pengaturan</p>
                         </div>
                       ) : (
                         labels.map((label) => (
-                          <button
+                          <LabelFilterOption
                             key={label.id}
+                            name={label.name}
+                            color={label.color}
+                            selected={selectedLabelId === label.id}
                             onClick={() => {
                               setSelectedLabelId(label.id);
                               setShowLabelDropdown(false);
                             }}
-                            className={clsx(
-                              "w-full px-4 py-3 text-left transition-colors duration-200 flex items-center gap-3",
-                              selectedLabelId === label.id
-                                ? "bg-saas-primary-blue/10 text-saas-primary-blue font-semibold"
-                                : "hover:bg-gray-50 text-gray-700"
-                            )}
-                          >
-                            <div className="w-4 h-4 rounded border-2 border-gray-400 flex items-center justify-center">
-                              {selectedLabelId === label.id && (
-                                <svg className="w-3 h-3 text-saas-primary-blue" fill="currentColor" viewBox="0 0 20 20">
-                                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                                </svg>
-                              )}
-                            </div>
-                            <div
-                              className="w-4 h-4 rounded shadow-soft-sm"
-                              style={{ backgroundColor: label.color }}
-                            />
-                            <span className="text-sm flex-1">{label.name}</span>
-                          </button>
+                          />
                         ))
                       )}
                     </div>
@@ -299,64 +268,30 @@ export default function ConversationSidebar({
 
             {/* Search Button (desktop: click to expand search field) */}
             <button
+              type="button"
               onClick={() => setShowSearch(!showSearch)}
+              aria-label="Cari"
+              aria-expanded={showSearch}
               className={clsx(
-                "hidden md:flex w-10 h-10 rounded-2xl items-center justify-center transition-all duration-200 hover:scale-105 flex-shrink-0",
-                showSearch ? "bg-white/20" : "hover:bg-white/10"
+                HEADER_ICON_BUTTON,
+                'hidden md:flex',
+                showSearch ? 'bg-surface-raised text-ink' : 'text-ink-3 hover:bg-surface-raised hover:text-ink'
               )}
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
+              <Search className="w-[18px] h-[18px]" strokeWidth={1.5} />
             </button>
           </div>
         </div>
 
         {/* Search Input (mobile: always visible, WhatsApp-style) */}
-        <div className="md:hidden mt-4 relative">
-          <svg className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchQueryChange(e.target.value)}
-            placeholder="Cari nama atau nomor..."
-            className="w-full pl-10 pr-10 py-2.5 rounded-full bg-white/20 backdrop-blur-sm text-white placeholder:text-white/60 border border-white/30 focus:outline-none focus:border-white/50 transition-all duration-200 font-medium"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => onSearchQueryChange('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-white/80 hover:text-white transition-colors"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          )}
+        <div className="md:hidden mt-3">
+          <SearchField value={searchQuery} onChange={onSearchQueryChange} />
         </div>
 
         {/* Search Input (desktop: toggled by the search button above) */}
         {showSearch && (
-          <div className="hidden md:block mt-4 relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => onSearchQueryChange(e.target.value)}
-              placeholder="Search by name or phone number..."
-              className="w-full px-4 py-2.5 pr-10 rounded-xl bg-white/20 backdrop-blur-sm text-white placeholder:text-white/60 border border-white/30 focus:outline-none focus:border-white/50 transition-all duration-200 font-medium"
-              autoFocus
-            />
-            {searchQuery && (
-              <button
-                onClick={() => onSearchQueryChange('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-white/80 hover:text-white transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            )}
+          <div className="hidden md:block mt-3">
+            <SearchField value={searchQuery} onChange={onSearchQueryChange} autoFocus />
           </div>
         )}
       </div>
@@ -365,73 +300,51 @@ export default function ConversationSidebar({
       {agent && <AgentProfileBar agent={agent} />}
 
       {/* View Mode Switch */}
-      <div className="bg-white border-b border-saas-border px-3 pt-3 pb-2 flex items-center gap-1.5">
-        <button
-          onClick={() => onViewModeChange('normal')}
-          className={clsx(
-            'flex-1 py-2 rounded-xl text-xs font-bold transition-all duration-200',
-            viewMode === 'normal'
-              ? 'bg-saas-primary-blue text-white shadow-soft-sm'
-              : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-          )}
-        >
-          Tampilan Normal
-        </button>
-        <button
-          onClick={() => onViewModeChange('label')}
-          className={clsx(
-            'flex-1 py-2 rounded-xl text-xs font-bold transition-all duration-200',
-            viewMode === 'label'
-              ? 'bg-saas-primary-blue text-white shadow-soft-sm'
-              : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-          )}
-        >
-          Per Label
-        </button>
+      <div className="px-4 pt-3">
+        <div className="p-0.5 bg-surface-raised rounded-lg flex" role="tablist" aria-label="Tampilan">
+          <ViewModeButton label="Normal" active={viewMode === 'normal'} onClick={() => onViewModeChange('normal')} />
+          <ViewModeButton label="Per label" active={viewMode === 'label'} onClick={() => onViewModeChange('label')} />
+        </div>
       </div>
 
       {/* Filter Tabs */}
       {viewMode === 'normal' ? (
-        <div className="bg-white border-b border-saas-border flex px-2 pt-2">
+        <div className="border-b border-line flex px-2 mt-2" role="tablist" aria-label="Status percakapan">
           <FilterTab
-            label="Served"
+            label="Terbuka"
             count={statusCounts.served}
             active={statusFilter === 'served'}
             onClick={() => onStatusFilterChange('served')}
-            color="blue"
           />
           <FilterTab
-            label="Belum Dibaca"
+            label="Belum dibaca"
             count={statusCounts.unread}
             active={statusFilter === 'unread'}
             onClick={() => onStatusFilterChange('unread')}
-            color="red"
           />
           <FilterTab
-            label="Belum Dibalas"
+            label="Belum dibalas"
             count={statusCounts.awaitingReply}
             active={statusFilter === 'awaiting_reply'}
             onClick={() => onStatusFilterChange('awaiting_reply')}
-            color="red"
           />
           <FilterTab
-            label="Resolve"
+            label="Selesai"
             count={statusCounts.resolved}
             active={statusFilter === 'resolved'}
             onClick={() => onStatusFilterChange('resolved')}
-            color="green"
           />
           <FilterTab
-            label="All"
+            label="Semua"
             count={statusCounts.all}
             active={statusFilter === 'all'}
             onClick={() => onStatusFilterChange('all')}
           />
         </div>
       ) : (
-        <div className="bg-white border-b border-saas-border px-2 pt-2 pb-2 flex gap-1.5 overflow-x-auto">
+        <div className="border-b border-line px-4 py-2 mt-1 flex gap-1 overflow-x-auto">
           <LabelTab
-            name="All"
+            name="Semua"
             count={statusCounts.served}
             active={activeLabelTab === 'all'}
             onClick={() => onActiveLabelTabChange('all')}
@@ -448,7 +361,7 @@ export default function ConversationSidebar({
           ))}
           {labelCounts.unlabeled > 0 && (
             <LabelTab
-              name="Tanpa Label"
+              name="Tanpa label"
               count={labelCounts.unlabeled}
               active={activeLabelTab === 'unlabeled'}
               onClick={() => onActiveLabelTabChange('unlabeled')}
@@ -458,17 +371,13 @@ export default function ConversationSidebar({
       )}
 
       {/* Conversation List */}
-      <div ref={listContainerRef} className="flex-1 min-h-0 overflow-y-auto bg-saas-bg">
+      <div ref={listContainerRef} className="flex-1 min-h-0 overflow-y-auto bg-white">
         {loading && !isSearchActive && listEmpty ? (
-          <div className="py-8 flex justify-center">
-            <div className="animate-spin rounded-full h-6 w-6 border-2 border-saas-primary-blue border-t-transparent"></div>
-          </div>
+          <ListSpinner />
         ) : isSearchActive && searching ? (
-          <div className="py-8 flex justify-center">
-            <div className="animate-spin rounded-full h-6 w-6 border-2 border-saas-primary-blue border-t-transparent"></div>
-          </div>
+          <ListSpinner />
         ) : isSearchActive && searchError ? (
-          <div className="p-8 text-center text-red-600 text-sm font-medium">{searchError}</div>
+          <div className="p-8 text-center text-red-600 text-sm">{searchError}</div>
         ) : viewMode === 'normal' ? (
           filteredConversations.length === 0 ? (
             <EmptyListState statusFilter={statusFilter} searching={isSearchActive} />
@@ -487,9 +396,7 @@ export default function ConversationSidebar({
           )
         ) : activeLabelTab === 'all' ? (
           servedForLabelView.length === 0 ? (
-            <div className="p-8 text-center text-gray-500">
-              {isSearchActive ? 'No results found' : 'Tidak ada percakapan served'}
-            </div>
+            <EmptyMessage>{isSearchActive ? 'Tidak ada hasil' : 'Tidak ada percakapan terbuka'}</EmptyMessage>
           ) : (
             <>
               {labelGroupsWithConversations.map(({ label, conversations: labelConversations }) => (
@@ -504,8 +411,8 @@ export default function ConversationSidebar({
               ))}
               {unlabeledConversations.length > 0 && (
                 <LabelGroupSection
-                  name="Tanpa Label"
-                  color="#9ca3af"
+                  name="Tanpa label"
+                  color={UNLABELED_COLOR}
                   conversations={unlabeledConversations}
                   activeConversationId={activeConversationId}
                   onSelectConversation={onSelectConversation}
@@ -515,9 +422,7 @@ export default function ConversationSidebar({
             </>
           )
         ) : activeLabelConversations.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">
-            {isSearchActive ? 'No results found' : 'Tidak ada percakapan pada label ini'}
-          </div>
+          <EmptyMessage>{isSearchActive ? 'Tidak ada hasil' : 'Tidak ada percakapan pada label ini'}</EmptyMessage>
         ) : (
           <>
             {activeLabelConversations.map((conversation) => (
@@ -536,33 +441,144 @@ export default function ConversationSidebar({
   );
 }
 
+const HEADER_ICON_BUTTON =
+  'relative w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors duration-150 ease-out';
+
+const UNLABELED_COLOR = '#a3a3a3';
+
+/** Compact list time: 14:05 today, Kemarin, a weekday this week, otherwise 28 Nov. */
+function formatListTime(iso: string): string {
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return '';
+  if (isToday(date)) return format(date, 'HH:mm');
+  if (isYesterday(date)) return 'Kemarin';
+  if (differenceInCalendarDays(new Date(), date) < 7) return format(date, 'EEE', { locale: localeId });
+  return format(date, 'd MMM', { locale: localeId });
+}
+
+function ListSpinner() {
+  return (
+    <div className="py-8 flex justify-center" role="status" aria-label="Memuat">
+      <div className="animate-spin rounded-full h-5 w-5 border-2 border-line border-t-accent-strong" />
+    </div>
+  );
+}
+
+function EmptyMessage({ children }: { children: React.ReactNode }) {
+  return <div className="px-8 py-12 text-center text-sm text-ink-3">{children}</div>;
+}
+
+interface SearchFieldProps {
+  value: string;
+  onChange: (value: string) => void;
+  autoFocus?: boolean;
+}
+
+function SearchField({ value, onChange, autoFocus }: SearchFieldProps) {
+  return (
+    <div className="relative">
+      <Search
+        className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none"
+        strokeWidth={1.5}
+      />
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Cari nama atau nomor"
+        aria-label="Cari nama atau nomor"
+        autoFocus={autoFocus}
+        className="w-full h-9 pl-9 pr-9 rounded-lg bg-surface-raised border border-line text-sm text-ink placeholder:text-ink-3 focus:outline-none focus:bg-white focus:border-accent transition-colors duration-150 ease-out"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          aria-label="Hapus pencarian"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md flex items-center justify-center text-ink-3 hover:text-ink hover:bg-white transition-colors duration-150"
+        >
+          <X className="w-4 h-4" strokeWidth={1.5} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+interface LabelFilterOptionProps {
+  name: string;
+  color?: string;
+  selected: boolean;
+  onClick: () => void;
+}
+
+function LabelFilterOption({ name, color, selected, onClick }: LabelFilterOptionProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={clsx(
+        'w-full h-9 px-3 rounded-lg text-left text-sm flex items-center gap-2.5 transition-colors duration-150',
+        selected ? 'bg-accent-soft text-ink' : 'text-ink-2 hover:bg-surface-raised'
+      )}
+    >
+      <span className="w-4 h-4 flex items-center justify-center flex-shrink-0">
+        {selected && <Check className="w-4 h-4 text-accent-strong" strokeWidth={1.5} />}
+      </span>
+      {color && <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />}
+      <span className="flex-1 truncate">{name}</span>
+    </button>
+  );
+}
+
+interface ViewModeButtonProps {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}
+
+function ViewModeButton({ label, active, onClick }: ViewModeButtonProps) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={clsx(
+        'flex-1 h-7 rounded-md text-xs font-medium transition-colors duration-150 ease-out',
+        active ? 'bg-white text-ink shadow-soft-sm' : 'text-ink-3 hover:text-ink'
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
 interface EmptyListStateProps {
   statusFilter: ConversationFilter;
   searching: boolean;
 }
 
+const EMPTY_LIST_COPY: Record<ConversationFilter, string> = {
+  all: 'Belum ada percakapan',
+  served: 'Tidak ada percakapan terbuka',
+  unread: 'Semua pesan sudah dibaca',
+  awaiting_reply: 'Semua percakapan sudah dibalas',
+  resolved: 'Belum ada percakapan selesai',
+};
+
 function EmptyListState({ statusFilter, searching }: EmptyListStateProps) {
   if (searching) {
     return (
-      <div className="p-8 text-center">
-        <svg className="w-16 h-16 mx-auto mb-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-        </svg>
-        <p className="text-gray-700 font-semibold mb-1">No results found</p>
-        <p className="text-sm text-gray-500">Try a different search term</p>
+      <div className="px-8 py-12 text-center">
+        <Search className="w-6 h-6 mx-auto mb-3 text-ink-3" strokeWidth={1.5} />
+        <p className="text-sm font-medium text-ink">Tidak ada hasil</p>
+        <p className="text-sm text-ink-3">Coba kata kunci lain</p>
       </div>
     );
   }
 
-  return (
-    <div className="p-8 text-center text-gray-500">
-      {statusFilter === 'all' && 'No conversations yet'}
-      {statusFilter === 'served' && 'No served conversations'}
-      {statusFilter === 'unread' && 'Semua pesan sudah dibaca'}
-      {statusFilter === 'awaiting_reply' && 'Semua percakapan sudah dibalas'}
-      {statusFilter === 'resolved' && 'No resolved conversations yet'}
-    </div>
-  );
+  return <EmptyMessage>{EMPTY_LIST_COPY[statusFilter]}</EmptyMessage>;
 }
 
 interface LabelGroupSectionProps {
@@ -575,11 +591,11 @@ interface LabelGroupSectionProps {
 
 function LabelGroupSection({ name, color, conversations, activeConversationId, onSelectConversation }: LabelGroupSectionProps) {
   return (
-    <div>
-      <div className="px-4 pt-3 pb-1 flex items-center gap-2">
-        <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
-        <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">{name}</span>
-        <span className="text-xs text-gray-400">({conversations.length})</span>
+    <section>
+      <div className="px-4 pt-4 pb-2 flex items-center gap-2 border-b border-line">
+        <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
+        <span className="text-xs font-medium text-ink-2 truncate">{name}</span>
+        <span className="font-mono text-[11px] text-ink-3 tnum">{conversations.length}</span>
       </div>
       {conversations.map((conversation) => (
         <ConversationItem
@@ -589,7 +605,7 @@ function LabelGroupSection({ name, color, conversations, activeConversationId, o
           onClick={() => onSelectConversation(conversation)}
         />
       ))}
-    </div>
+    </section>
   );
 }
 
@@ -598,37 +614,24 @@ interface FilterTabProps {
   count: number;
   active: boolean;
   onClick: () => void;
-  color?: 'red' | 'blue' | 'gray' | 'green';
 }
 
-function FilterTab({ label, count, active, onClick, color }: FilterTabProps) {
-  const badgeText = count.toString();
-
+function FilterTab({ label, count, active, onClick }: FilterTabProps) {
   return (
     <button
+      type="button"
+      role="tab"
+      aria-selected={active}
       onClick={onClick}
       className={clsx(
-        'flex-1 py-2 px-1 md:py-3 md:px-3 text-xs md:text-sm font-semibold transition-all duration-200 text-center rounded-t-xl',
-        active
-          ? 'text-saas-primary-blue bg-white border-b-2 border-saas-primary-blue shadow-soft-sm'
-          : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+        'flex-auto min-w-0 px-1.5 pt-2 pb-2 -mb-px border-b-2 text-center transition-colors duration-150 ease-out',
+        active ? 'border-accent-strong text-ink' : 'border-transparent text-ink-3 hover:text-ink'
       )}
     >
-      <div className="flex flex-col items-center gap-1 md:gap-1.5">
-        <span>{label}</span>
-        {count > 0 && (
-          <span className={clsx(
-            'px-2.5 py-1 rounded-full text-xs font-bold transition-all duration-200 tabular-nums',
-            active && color === 'red' && 'bg-gradient-to-br from-red-500 to-red-600 text-white shadow-soft-sm',
-            active && color === 'blue' && 'bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white shadow-soft-sm',
-            active && color === 'gray' && 'bg-gradient-to-br from-gray-500 to-gray-600 text-white shadow-soft-sm',
-            active && color === 'green' && 'bg-gradient-to-br from-green-500 to-green-600 text-white shadow-soft-sm',
-            !active && 'bg-gray-100 text-gray-600'
-          )}>
-            {badgeText}
-          </span>
-        )}
-      </div>
+      <span className="block text-xs font-medium leading-4 whitespace-nowrap">{label}</span>
+      <span className={clsx('block font-mono text-[11px] leading-4 tnum mt-0.5', active ? 'text-ink-2' : 'text-ink-3')}>
+        {count}
+      </span>
     </button>
   );
 }
@@ -644,19 +647,17 @@ interface LabelTabProps {
 function LabelTab({ name, count, active, onClick, color }: LabelTabProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={clsx(
-        'flex-shrink-0 px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 flex items-center gap-1.5',
-        active
-          ? 'bg-saas-primary-blue/10 text-saas-primary-blue border border-saas-primary-blue'
-          : 'bg-gray-100 text-gray-600 border border-transparent hover:bg-gray-200'
+        'flex-shrink-0 h-7 px-2.5 rounded-md text-xs font-medium transition-colors duration-150 ease-out flex items-center gap-1.5',
+        active ? 'bg-accent-soft text-accent-strong' : 'text-ink-2 hover:bg-surface-raised'
       )}
     >
       {color && <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />}
-      <span>{name}</span>
-      <span className={clsx('text-xs', active ? 'text-saas-primary-blue' : 'text-gray-400')}>
-        {count}
-      </span>
+      <span className="whitespace-nowrap">{name}</span>
+      <span className={clsx('font-mono text-[11px] tnum', active ? 'text-accent-strong' : 'text-ink-3')}>{count}</span>
     </button>
   );
 }
@@ -669,37 +670,31 @@ interface ConversationItemProps {
 
 function ConversationItem({ conversation, isActive, onClick }: ConversationItemProps) {
   const displayName = conversation.contact.name || conversation.contact.phoneNumber;
-  const lastMessageTime = formatDistanceToNow(new Date(conversation.lastMessageAt), {
-    addSuffix: true,
-  });
+  const hasUnread = conversation.unreadCount > 0;
+  const isWaiting = isAwaitingReply(conversation);
+  const labels = conversation.contact.labels ?? [];
 
   return (
     <div
       onClick={onClick}
       className={clsx(
-        'px-4 py-3 md:m-2 md:p-4 cursor-pointer transition-all duration-200 border-b border-saas-border/60 md:border-b-0 md:rounded-2xl',
-        isActive
-          ? 'bg-saas-primary-blue/10 md:bg-gradient-to-br md:from-saas-primary-blue/10 md:to-saas-accent-blue/10 md:border-2 md:border-saas-primary-blue md:shadow-soft-sm md:scale-[1.02]'
-          : 'bg-white hover:bg-gray-50 md:hover:shadow-soft-sm md:border md:border-transparent md:hover:border-saas-border'
+        'px-4 py-3 cursor-pointer border-b border-line transition-colors duration-150 ease-out',
+        isActive ? 'bg-accent-soft' : 'bg-white hover:bg-surface-page'
       )}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-start gap-3">
         {/* Avatar */}
         <div className="relative flex-shrink-0">
-          <div className="w-12 h-12 md:w-14 md:h-14 rounded-full md:rounded-2xl bg-gradient-to-br from-saas-secondary-blue to-saas-accent-blue flex items-center justify-center shadow-soft-sm">
-            <span className="text-white font-bold text-lg">
-              {displayName.charAt(0).toUpperCase()}
-            </span>
-          </div>
-          <div className="absolute -bottom-1 -left-1">
-            <ChannelIcon channel={conversation.contact.channel} className="w-5 h-5 md:w-6 md:h-6" />
+          <Avatar name={displayName} size="md" />
+          <div className="absolute -bottom-0.5 -left-0.5">
+            <ChannelIcon channel={conversation.contact.channel} className="w-4 h-4" />
           </div>
           {conversation.assignedAgent && (
             <div
-              className="absolute -bottom-1 -right-1 w-5 h-5 md:w-6 md:h-6 rounded-full bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue border-2 border-white flex items-center justify-center shadow-soft-sm"
+              className="absolute -bottom-0.5 -right-1 w-5 h-5 rounded-full bg-surface-raised ring-2 ring-white text-ink-2 flex items-center justify-center"
               title={`Ditangani oleh ${conversation.assignedAgent.name}`}
             >
-              <span className="text-white text-[9px] md:text-[10px] font-bold leading-none">
+              <span className="text-[11px] font-medium leading-none">
                 {conversation.assignedAgent.name.charAt(0).toUpperCase()}
               </span>
             </div>
@@ -708,45 +703,39 @@ function ConversationItem({ conversation, isActive, onClick }: ConversationItemP
 
         {/* Content */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between mb-1.5">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              {conversation.unreadCount > 0 && (
-                <span className="w-2.5 h-2.5 bg-gradient-to-br from-red-500 to-red-600 rounded-full flex-shrink-0 animate-pulse"></span>
-              )}
-              <h3 className="font-bold text-saas-text-primary truncate text-sm">{displayName}</h3>
-            </div>
-            <div className="flex flex-col items-end gap-1.5">
-              <span className="text-xs text-gray-500 whitespace-nowrap font-medium">
-                {lastMessageTime.replace('about ', '').replace(' ago', '')}
-              </span>
-              {conversation.unreadCount > 0 && (
-                <span className="hidden md:inline-flex bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white text-xs font-bold px-2.5 py-1 rounded-full min-w-[28px] text-center shadow-soft-sm tabular-nums">
+          <div className="flex items-center justify-between gap-2 h-5">
+            <h3 className="text-sm font-medium text-ink truncate">{displayName}</h3>
+            <span className="font-mono text-[11px] text-ink-3 tnum whitespace-nowrap">
+              {formatListTime(conversation.lastMessageAt)}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 h-5 mt-0.5">
+            <p className={clsx('text-sm truncate flex-1', hasUnread ? 'text-ink-2 font-medium' : 'text-ink-3')}>
+              {conversation.lastMessageText || 'Belum ada pesan'}
+            </p>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {isWaiting && <WaitingStamp since={conversation.lastMessageAt} />}
+              {hasUnread && (
+                <span
+                  className="min-w-5 h-5 px-1.5 rounded-full bg-accent-strong bg-grad-button text-white font-mono text-[11px] leading-5 text-center tnum"
+                  aria-label={`${conversation.unreadCount} pesan belum dibaca`}
+                >
                   {conversation.unreadCount}
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm text-gray-600 truncate flex-1">
-              {conversation.lastMessageText || 'No messages yet'}
-            </p>
-            {conversation.unreadCount > 0 && (
-              <span className="md:hidden flex-shrink-0 bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white text-xs font-bold px-2 py-0.5 rounded-full min-w-[20px] h-5 text-center shadow-soft-sm tabular-nums">
-                {conversation.unreadCount}
-              </span>
-            )}
-          </div>
-
           {/* Labels */}
-          {conversation.contact.labels && conversation.contact.labels.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {conversation.contact.labels.map((label) => (
+          {labels.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-2">
+              {labels.map((label) => (
                 <span
                   key={label.id}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold text-white shadow-soft-sm"
-                  style={{ backgroundColor: label.color }}
+                  className="inline-flex items-center gap-1 h-5 px-1.5 rounded border border-line bg-white text-[11px] leading-none text-ink-2"
                 >
+                  <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: label.color }} />
                   {label.name}
                 </span>
               ))}

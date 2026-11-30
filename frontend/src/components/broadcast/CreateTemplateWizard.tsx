@@ -1,10 +1,32 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronLeft, Plus, Image as ImageIcon, Video as VideoIcon, FileText, X } from 'lucide-react';
+import clsx from 'clsx';
+import { format } from 'date-fns';
+import { Plus, Image as ImageIcon, Video as VideoIcon, FileText, X, Upload, Reply } from 'lucide-react';
 import type { TemplateCategory, TemplateComponent } from '@/types';
 import { templateApi } from '@/lib/api';
 import { CATEGORIES, MARKETING_MESSAGE_TYPES, type MarketingMessageType } from '@/lib/templateConstants';
+import PageHeader from '@/components/ui/PageHeader';
+import {
+  BTN_GHOST,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  CARD_CLASS,
+  DetailList,
+  ErrorNotice,
+  HINT_CLASS,
+  ICON_BUTTON,
+  ICON_STROKE,
+  INPUT_CLASS,
+  LABEL_CLASS,
+  READONLY_FIELD_CLASS,
+  TEXTAREA_CLASS,
+  TemplatePreviewPanel,
+  ViewShell,
+  WizardSteps,
+  optionTileClass,
+} from './broadcastUi';
 
 interface CreateTemplateWizardProps {
   onBack: () => void;
@@ -14,19 +36,19 @@ interface CreateTemplateWizardProps {
 type Step = 'basic' | 'header' | 'body' | 'footer' | 'buttons' | 'carousel' | 'summary';
 
 const GENERAL_STEPS: { key: Step; label: string }[] = [
-  { key: 'basic', label: 'Template Info' },
+  { key: 'basic', label: 'Info template' },
   { key: 'header', label: 'Header' },
   { key: 'body', label: 'Body' },
   { key: 'footer', label: 'Footer' },
-  { key: 'buttons', label: 'Buttons' },
-  { key: 'summary', label: 'Summary' },
+  { key: 'buttons', label: 'Tombol' },
+  { key: 'summary', label: 'Ringkasan' },
 ];
 
 const CAROUSEL_STEPS: { key: Step; label: string }[] = [
-  { key: 'basic', label: 'Template Info' },
+  { key: 'basic', label: 'Info template' },
   { key: 'body', label: 'Body' },
   { key: 'carousel', label: 'Carousel' },
-  { key: 'summary', label: 'Summary' },
+  { key: 'summary', label: 'Ringkasan' },
 ];
 
 function isCarouselFlow(category: TemplateCategory, messageType: MarketingMessageType): boolean {
@@ -34,9 +56,9 @@ function isCarouselFlow(category: TemplateCategory, messageType: MarketingMessag
 }
 
 const LANGUAGES = [
-  { value: 'id', label: 'Indonesian' },
-  { value: 'en_US', label: 'English (US)' },
-  { value: 'en', label: 'English' },
+  { value: 'id', label: 'Bahasa Indonesia' },
+  { value: 'en_US', label: 'Inggris (AS)' },
+  { value: 'en', label: 'Inggris' },
 ];
 
 type HeaderMediaType = 'IMAGE' | 'VIDEO' | 'DOCUMENT';
@@ -48,15 +70,15 @@ const HEADER_MEDIA_ACCEPT: Record<HeaderMediaType, string> = {
 };
 
 const HEADER_MEDIA_HINT: Record<HeaderMediaType, string> = {
-  IMAGE: 'Choose JPG or PNG File',
-  VIDEO: 'Choose MP4 or 3GP File',
-  DOCUMENT: 'Choose PDF File',
+  IMAGE: 'Pilih file JPG atau PNG',
+  VIDEO: 'Pilih file MP4 atau 3GP',
+  DOCUMENT: 'Pilih file PDF',
 };
 
 const MEDIA_TYPES: { value: HeaderMediaType; label: string; icon: typeof ImageIcon }[] = [
-  { value: 'IMAGE', label: 'Image', icon: ImageIcon },
+  { value: 'IMAGE', label: 'Gambar', icon: ImageIcon },
   { value: 'VIDEO', label: 'Video', icon: VideoIcon },
-  { value: 'DOCUMENT', label: 'Document', icon: FileText },
+  { value: 'DOCUMENT', label: 'Dokumen', icon: FileText },
 ];
 
 function formatFileSize(bytes: number): string {
@@ -164,7 +186,7 @@ export default function CreateTemplateWizard({ onBack, onSuccess }: CreateTempla
       setForm(p => ({ ...p, headerMediaHandle: res.handle }));
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: string } } };
-      setHeaderMediaError(axiosErr.response?.data?.error ?? (err instanceof Error ? err.message : 'Failed to upload media'));
+      setHeaderMediaError(axiosErr.response?.data?.error ?? (err instanceof Error ? err.message : 'Gagal mengunggah media'));
       setForm(p => ({ ...p, headerMediaFile: null, headerMediaPreviewUrl: null }));
     } finally {
       setHeaderMediaUploading(false);
@@ -201,7 +223,7 @@ export default function CreateTemplateWizard({ onBack, onSuccess }: CreateTempla
       }));
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: string } } };
-      setCarouselMediaError(p => ({ ...p, [cardId]: axiosErr.response?.data?.error ?? (err instanceof Error ? err.message : 'Failed to upload media') }));
+      setCarouselMediaError(p => ({ ...p, [cardId]: axiosErr.response?.data?.error ?? (err instanceof Error ? err.message : 'Gagal mengunggah media') }));
       setForm(p => ({
         ...p,
         carouselCards: p.carouselCards.map(c => c.id === cardId ? { ...c, headerFile: null, headerPreviewUrl: null } : c),
@@ -267,26 +289,26 @@ export default function CreateTemplateWizard({ onBack, onSuccess }: CreateTempla
   const goNext = () => {
     setError(null);
     if (step === 'basic') {
-      if (!form.name) { setError('Template name is required'); return; }
-      if (!/^[a-z0-9_]+$/.test(form.name)) { setError('Only lowercase letters, numbers, and underscores'); return; }
+      if (!form.name) { setError('Nama template wajib diisi'); return; }
+      if (!/^[a-z0-9_]+$/.test(form.name)) { setError('Nama hanya boleh berisi huruf kecil, angka, dan garis bawah'); return; }
     }
     if (step === 'header' && form.headerType === 'MEDIA' && !form.headerMediaHandle) {
-      setError('Please upload media before proceeding to the next step');
+      setError('Unggah media sebelum lanjut ke langkah berikutnya');
       return;
     }
     if (step === 'body') {
-      if (!form.bodyText) { setError('Body text is required'); return; }
+      if (!form.bodyText) { setError('Isi pesan wajib diisi'); return; }
       if (bodyVariables.some(n => !form.bodySamples[n]?.trim())) {
-        setError('Please provide a sample value for each variable');
+        setError('Isi contoh untuk setiap variabel');
         return;
       }
     }
     if (step === 'carousel') {
-      if (form.carouselCards.length < 1) { setError('Carousel templates need at least 1 card'); return; }
+      if (form.carouselCards.length < 1) { setError('Template carousel butuh minimal 1 kartu'); return; }
       const incomplete = form.carouselCards.find(c =>
         !c.headerHandle || !c.bodyText.trim() || !c.buttonText.trim() || (form.carouselButtonFormat === 'URL' && !c.buttonUrl.trim())
       );
-      if (incomplete) { setError('Please complete the header, body, and button for every carousel card'); return; }
+      if (incomplete) { setError('Lengkapi header, body, dan tombol di setiap kartu carousel'); return; }
     }
     const next = STEPS[stepIndex + 1];
     if (next) setStep(next.key);
@@ -371,7 +393,7 @@ export default function CreateTemplateWizard({ onBack, onSuccess }: CreateTempla
       onSuccess();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: string } } };
-      setError(axiosErr.response?.data?.error ?? (err instanceof Error ? err.message : 'Failed to submit template'));
+      setError(axiosErr.response?.data?.error ?? (err instanceof Error ? err.message : 'Gagal mengajukan template'));
     } finally {
       setSubmitting(false);
     }
@@ -381,582 +403,668 @@ export default function CreateTemplateWizard({ onBack, onSuccess }: CreateTempla
   const messageTypeLabel = MARKETING_MESSAGE_TYPES.find(m => m.value === form.messageType)?.label ?? form.messageType;
   const languageLabel = LANGUAGES.find(l => l.value === form.language)?.label ?? form.language;
 
+  const isCarousel = isCarouselFlow(form.category, form.messageType);
+  const filledButtons = form.buttons.filter(b => b.text);
+  const previewTime = format(new Date(), 'HH:mm');
+
   return (
-    <div className="flex-1 overflow-y-auto bg-[#f7f9fc] p-8">
-      <button onClick={goBack} className="flex items-center gap-1.5 text-[#597ea3] font-semibold text-sm mb-6 hover:opacity-80 transition-opacity">
-        <ChevronLeft className="w-4 h-4" />
-        Back to previous page
-      </button>
-
-      <h2 className="text-2xl font-bold text-gray-900 mb-1">Adding New WhatsApp Template</h2>
-      <p className="text-sm text-gray-500 mb-6">You can create your broadcast message template here.</p>
-
-      {/* Progress bar */}
-      <div className="relative h-2 bg-[#c8ede9] rounded-full mb-8">
-        <div
-          className="absolute left-0 top-0 h-2 bg-[#597ea3] rounded-full transition-all duration-500"
-          style={{ width: `${((stepIndex) / (STEPS.length - 1)) * 100}%` }}
+    <ViewShell
+      header={
+        <PageHeader
+          title="Template baru"
+          subtitle="Susun template pesan, lalu ajukan ke Meta untuk ditinjau"
         />
-        {STEPS.slice(1, -1).map((_, i) => {
-          const pct = ((i + 1) / (STEPS.length - 1)) * 100;
-          const passed = stepIndex > i + 1;
-          return (
-            <div
-              key={i}
-              className={`absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 transition-all ${passed ? 'bg-[#597ea3] border-[#597ea3]' : 'bg-white border-gray-300'}`}
-              style={{ left: `calc(${pct}% - 6px)` }}
-            />
-          );
-        })}
+      }
+    >
+      <div className={clsx(CARD_CLASS, 'px-5 py-4 mb-6')}>
+        <WizardSteps steps={STEPS} currentIndex={stepIndex} />
       </div>
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4 text-sm text-red-700 font-medium">{error}</div>
-      )}
+      {error && <ErrorNotice message={error} />}
 
-      <div className="grid grid-cols-[1fr_260px] gap-6 items-start">
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
-
-          {step === 'basic' && (
-            <div className="space-y-5">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">WhatsApp Account</label>
-                <div className="w-full px-4 py-3 border border-gray-200 rounded-lg bg-gray-50 text-gray-700 font-medium text-sm">Sharing Happiness</div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Message Template Name</label>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={e => setForm(p => ({ ...p, name: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') }))}
-                  placeholder="Type the name of your message template"
-                  className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm"
-                />
-                <p className="text-xs text-gray-400 mt-1">Only lowercase letters, numbers, and underscores</p>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Category</label>
-                <div className="space-y-2">
-                  {CATEGORIES.map(cat => (
-                    <div key={cat.value}>
-                      <label className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-all ${form.category === cat.value ? 'border-[#597ea3] bg-[#f0faf9]' : 'border-gray-200 hover:border-gray-300'}`}>
-                        <input
-                          type="radio"
-                          name="category"
-                          value={cat.value}
-                          checked={form.category === cat.value}
-                          onChange={() => setForm(p => ({ ...p, category: cat.value, messageType: cat.value === 'MARKETING' ? p.messageType : 'GENERAL' }))}
-                          className="mt-0.5 accent-[#597ea3]"
-                        />
-                        <div>
-                          <div className="font-semibold text-sm text-gray-800">{cat.label}</div>
-                          <div className="text-xs text-gray-500 mt-0.5">{cat.description}</div>
-                        </div>
-                      </label>
-                      {cat.value === 'MARKETING' && form.category === 'MARKETING' && (
-                        <div className="ml-4 mt-2 space-y-2 border-l-2 border-[#c8ede9] pl-4">
-                          {MARKETING_MESSAGE_TYPES.map(mt => (
-                            <label key={mt.value} className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-all ${form.messageType === mt.value ? 'border-[#597ea3] bg-[#f0faf9]' : 'border-gray-200 hover:border-gray-300'}`}>
-                              <input
-                                type="radio"
-                                name="messageType"
-                                value={mt.value}
-                                checked={form.messageType === mt.value}
-                                onChange={() => setForm(p => ({ ...p, messageType: mt.value }))}
-                                className="mt-0.5 accent-[#597ea3]"
-                              />
-                              <div>
-                                <div className="font-semibold text-sm text-gray-800">{mt.label}</div>
-                                <div className="text-xs text-gray-500 mt-0.5">{mt.description}</div>
-                              </div>
-                            </label>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Languages</label>
-                <select value={form.language} onChange={e => setForm(p => ({ ...p, language: e.target.value }))} className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm">
-                  {LANGUAGES.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
-                </select>
-              </div>
-            </div>
-          )}
-
-          {step === 'header' && (
-            <div>
-              <h3 className="font-bold text-gray-800 mb-1">Header <span className="font-normal text-gray-400">Optional</span></h3>
-              <p className="text-sm text-gray-500 mb-4">Add a title or choose which type of media you&apos;ll use for this header.</p>
-              <select
-                value={form.headerType}
-                onChange={e => {
-                  const headerType = e.target.value as FormState['headerType'];
-                  if (form.headerMediaPreviewUrl) URL.revokeObjectURL(form.headerMediaPreviewUrl);
-                  setHeaderMediaError(null);
-                  setForm(p => ({ ...p, headerType, headerMediaFile: null, headerMediaHandle: null, headerMediaPreviewUrl: null }));
-                }}
-                className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm mb-3"
-              >
-                <option value="NONE">None</option>
-                <option value="TEXT">Text</option>
-                <option value="MEDIA">Media</option>
-              </select>
-
-              {form.headerType === 'TEXT' && (
-                <input type="text" value={form.headerText} onChange={e => setForm(p => ({ ...p, headerText: e.target.value }))} placeholder="Enter header text" maxLength={60} className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm" />
-              )}
-
-              {form.headerType === 'MEDIA' && (
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+        <div className={clsx(CARD_CLASS, 'min-w-0')}>
+          <div className="px-5 py-5">
+            {step === 'basic' && (
+              <div className="space-y-5">
                 <div>
-                  <div className="grid grid-cols-3 gap-3 mb-3">
-                    {MEDIA_TYPES.map(mt => (
-                      <button
-                        key={mt.value}
-                        type="button"
-                        onClick={() => {
-                          if (mt.value === form.headerMediaType) return;
-                          if (form.headerMediaPreviewUrl) URL.revokeObjectURL(form.headerMediaPreviewUrl);
-                          setHeaderMediaError(null);
-                          setForm(p => ({ ...p, headerMediaType: mt.value, headerMediaFile: null, headerMediaHandle: null, headerMediaPreviewUrl: null }));
-                        }}
-                        className={`flex flex-col items-center gap-1.5 py-6 border rounded-lg transition-all ${form.headerMediaType === mt.value ? 'border-[#597ea3] bg-[#f0faf9]' : 'border-gray-200 hover:border-gray-300'}`}
-                      >
-                        <mt.icon className="w-5 h-5 text-[#597ea3]" />
-                        <span className="text-sm font-medium text-gray-700">{mt.label}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {!form.headerMediaFile && !headerMediaUploading && (
-                    <p className="text-sm text-gray-500 mb-3">Please upload media before proceeding to the next step</p>
-                  )}
-
-                  <label className="block w-full text-center px-4 py-2.5 border border-gray-200 rounded-lg text-sm font-medium text-gray-500 bg-gray-50 hover:bg-gray-100 cursor-pointer transition-colors">
-                    {HEADER_MEDIA_HINT[form.headerMediaType]}
-                    <input type="file" accept={HEADER_MEDIA_ACCEPT[form.headerMediaType]} className="hidden" onChange={e => void handleHeaderMediaFileChange(e)} />
-                  </label>
-
-                  {headerMediaError && (
-                    <p className="text-xs text-red-600 mt-2">{headerMediaError}</p>
-                  )}
-
-                  {(form.headerMediaFile || headerMediaUploading) && (
-                    <div className="flex items-center justify-between border border-dashed border-gray-300 rounded-lg px-4 py-3 mt-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <FileText className="w-5 h-5 text-gray-400 shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-sm text-gray-700 truncate">{form.headerMediaFile?.name ?? 'Uploading...'}</p>
-                          <p className="text-xs text-gray-400">
-                            {headerMediaUploading ? 'Uploading...' : form.headerMediaFile ? formatFileSize(form.headerMediaFile.size) : ''}
-                          </p>
-                        </div>
-                      </div>
-                      {!headerMediaUploading && (
-                        <button type="button" onClick={removeHeaderMedia} className="text-gray-300 hover:text-red-400 transition-colors shrink-0">
-                          <X className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  )}
+                  <p className={LABEL_CLASS}>Akun WhatsApp</p>
+                  <div className={READONLY_FIELD_CLASS}>Sharing Happiness</div>
                 </div>
-              )}
-            </div>
-          )}
-
-          {step === 'body' && (
-            <div>
-              <h3 className="font-bold text-gray-800 mb-1">Body</h3>
-              <p className="text-sm text-gray-500 mb-4">Enter the text for your message in the language you&apos;ve selected.</p>
-              <div className="border border-gray-200 rounded-lg overflow-hidden focus-within:border-[#597ea3] transition-colors">
-                <textarea
-                  ref={bodyRef}
-                  value={form.bodyText}
-                  onChange={e => setForm(p => ({ ...p, bodyText: e.target.value }))}
-                  placeholder="Example: Hai {{1}}, pesanan kamu dengan nomor {{2}} sudah kami proses."
-                  rows={5}
-                  maxLength={1024}
-                  className="w-full px-4 py-3 focus:outline-none text-sm resize-none"
-                />
-                <div className="flex items-center justify-between px-3 py-2 border-t border-gray-100 bg-gray-50">
-                  <button
-                    type="button"
-                    onClick={insertVariable}
-                    className="flex items-center gap-1.5 text-[#597ea3] font-semibold text-xs hover:opacity-80 transition-opacity px-2 py-1 rounded hover:bg-[#eef6ff]"
-                  >
-                    <span className="text-base leading-none">+</span>
-                    Add Variable
-                  </button>
-                  <span className="text-xs text-gray-400">{form.bodyText.length}/1024</span>
+                <div>
+                  <label htmlFor="template-name" className={LABEL_CLASS}>Nama template</label>
+                  <input
+                    id="template-name"
+                    type="text"
+                    value={form.name}
+                    onChange={e => setForm(p => ({ ...p, name: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') }))}
+                    placeholder="contoh: promo_akhir_tahun"
+                    className={clsx(INPUT_CLASS, 'font-mono')}
+                  />
+                  <p className={HINT_CLASS}>Hanya huruf kecil, angka, dan garis bawah</p>
                 </div>
-              </div>
-              {bodyVariables.length > 0 && (
-                <div className="mt-4">
-                  <h4 className="font-semibold text-sm text-gray-700 mb-1">Samples for body content</h4>
-                  <p className="text-xs text-gray-500 mb-3">To help us review your content, provide examples of the variables. Do not include real customer information.</p>
+                <fieldset>
+                  <legend className={LABEL_CLASS}>Kategori</legend>
                   <div className="space-y-2">
-                    {bodyVariables.map(num => (
-                      <div key={num}>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Variable Content {`{{${num}}}`} *</label>
-                        <input
-                          type="text"
-                          value={form.bodySamples[num] ?? ''}
-                          onChange={e => setForm(p => ({ ...p, bodySamples: { ...p.bodySamples, [num]: e.target.value } }))}
-                          placeholder={`Type content for {{${num}}}`}
-                          className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm"
-                        />
+                    {CATEGORIES.map(cat => (
+                      <div key={cat.value}>
+                        <label className={clsx(optionTileClass(form.category === cat.value), 'flex items-start gap-3 p-3')}>
+                          <input
+                            type="radio"
+                            name="category"
+                            value={cat.value}
+                            checked={form.category === cat.value}
+                            onChange={() => setForm(p => ({ ...p, category: cat.value, messageType: cat.value === 'MARKETING' ? p.messageType : 'GENERAL' }))}
+                            className="mt-0.5 accent-[#416180]"
+                          />
+                          <div>
+                            <div className="font-medium text-sm text-ink">{cat.label}</div>
+                            <div className="text-sm text-ink-3 mt-0.5">{cat.description}</div>
+                          </div>
+                        </label>
+                        {cat.value === 'MARKETING' && form.category === 'MARKETING' && (
+                          <div className="ml-4 mt-2 space-y-2 border-l border-line pl-4">
+                            {MARKETING_MESSAGE_TYPES.map(mt => (
+                              <label key={mt.value} className={clsx(optionTileClass(form.messageType === mt.value), 'flex items-start gap-3 p-3')}>
+                                <input
+                                  type="radio"
+                                  name="messageType"
+                                  value={mt.value}
+                                  checked={form.messageType === mt.value}
+                                  onChange={() => setForm(p => ({ ...p, messageType: mt.value }))}
+                                  className="mt-0.5 accent-[#416180]"
+                                />
+                                <div>
+                                  <div className="font-medium text-sm text-ink">{mt.label}</div>
+                                  <div className="text-sm text-ink-3 mt-0.5">{mt.description}</div>
+                                </div>
+                              </label>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {step === 'footer' && (
-            <div>
-              <h3 className="font-bold text-gray-800 mb-1">Footer <span className="font-normal text-gray-400">Optional</span></h3>
-              <p className="text-sm text-gray-500 mb-4">Add a short line of text at the bottom of your message template.</p>
-              <input type="text" value={form.footerText} onChange={e => setForm(p => ({ ...p, footerText: e.target.value }))} placeholder="Enter your text" maxLength={60} className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm" />
-              <p className="text-xs text-gray-400 text-right mt-1">{form.footerText.length}/60</p>
-            </div>
-          )}
-
-          {step === 'buttons' && (
-            <div>
-              <h3 className="font-bold text-gray-800 mb-1">Buttons <span className="font-normal text-gray-400">Optional</span></h3>
-              <p className="text-sm text-gray-500 mb-4">Create buttons that allow customers to respond to your message or take action.</p>
-              <select
-                value={form.buttonType}
-                onChange={e => {
-                  const bt = e.target.value as FormState['buttonType'];
-                  setForm(p => ({ ...p, buttonType: bt, buttons: bt === 'NONE' ? [] : bt === 'QUICK_REPLY' ? [{ text: '' }] : [{ text: '', actionType: 'URL' as const, url: '' }] }));
-                }}
-                className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm mb-4"
-              >
-                <option value="NONE">None</option>
-                <option value="CALL_TO_ACTION">Call to action</option>
-                <option value="QUICK_REPLY">Quick Reply — Custom</option>
-              </select>
-              {form.buttonType === 'QUICK_REPLY' && (
-                <div className="space-y-2">
-                  {form.buttons.map((btn, i) => (
-                    <div key={i} className="flex gap-2 items-center">
-                      <input type="text" value={btn.text} onChange={e => setForm(p => ({ ...p, buttons: p.buttons.map((b, bi) => bi === i ? { ...b, text: e.target.value } : b) }))} placeholder="Button text" maxLength={25} className="flex-1 px-3 py-2.5 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm" />
-                      <button onClick={() => setForm(p => ({ ...p, buttons: p.buttons.filter((_, bi) => bi !== i) }))} className="text-gray-300 hover:text-red-400 text-xl font-bold leading-none">×</button>
-                    </div>
-                  ))}
-                  {form.buttons.length < 3 && <button onClick={() => setForm(p => ({ ...p, buttons: [...p.buttons, { text: '' }] }))} className="text-sm text-[#597ea3] font-semibold hover:opacity-80">+ Add button</button>}
-                </div>
-              )}
-              {form.buttonType === 'CALL_TO_ACTION' && (
-                <div className="space-y-3">
-                  {form.buttons.map((btn, i) => (
-                    <div key={i} className="border border-gray-200 rounded-lg p-3 space-y-2">
-                      <select value={btn.actionType} onChange={e => setForm(p => ({ ...p, buttons: p.buttons.map((b, bi) => bi === i ? { ...b, actionType: e.target.value as 'URL' | 'PHONE' } : b) }))} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-[#597ea3] focus:outline-none">
-                        <option value="URL">Visit Website</option>
-                        <option value="PHONE">Call Phone Number</option>
-                      </select>
-                      <input type="text" value={btn.text} onChange={e => setForm(p => ({ ...p, buttons: p.buttons.map((b, bi) => bi === i ? { ...b, text: e.target.value } : b) }))} placeholder="Button text" maxLength={25} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-[#597ea3] focus:outline-none" />
-                      {btn.actionType === 'URL' && <input type="url" value={btn.url ?? ''} onChange={e => setForm(p => ({ ...p, buttons: p.buttons.map((b, bi) => bi === i ? { ...b, url: e.target.value } : b) }))} placeholder="https://..." className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-[#597ea3] focus:outline-none" />}
-                      {btn.actionType === 'PHONE' && <input type="tel" value={btn.phone ?? ''} onChange={e => setForm(p => ({ ...p, buttons: p.buttons.map((b, bi) => bi === i ? { ...b, phone: e.target.value } : b) }))} placeholder="+62..." className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:border-[#597ea3] focus:outline-none" />}
-                    </div>
-                  ))}
-                  {form.buttons.length < 2 && <button onClick={() => setForm(p => ({ ...p, buttons: [...p.buttons, { text: '', actionType: 'URL', url: '' }] }))} className="text-sm text-[#597ea3] font-semibold hover:opacity-80">+ Add button</button>}
-                </div>
-              )}
-            </div>
-          )}
-
-          {step === 'carousel' && (
-            <div>
-              <h3 className="font-bold text-gray-800 mb-1">Carousel Setting</h3>
-              <p className="text-sm text-gray-500 mb-4">Set the header and button format here. The format will remain consistent across all cards within the same template</p>
-              <div className="space-y-4 mb-6">
+                </fieldset>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Header Format</label>
+                  <label htmlFor="template-language" className={LABEL_CLASS}>Bahasa</label>
                   <select
-                    value={form.carouselHeaderFormat}
-                    onChange={e => {
-                      const carouselHeaderFormat = e.target.value as CarouselHeaderFormat;
-                      setForm(p => {
-                        p.carouselCards.forEach(c => { if (c.headerPreviewUrl) URL.revokeObjectURL(c.headerPreviewUrl); });
-                        return {
-                          ...p,
-                          carouselHeaderFormat,
-                          carouselCards: p.carouselCards.map(c => ({ ...c, headerFile: null, headerHandle: null, headerPreviewUrl: null })),
-                        };
-                      });
-                    }}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm"
+                    id="template-language"
+                    value={form.language}
+                    onChange={e => setForm(p => ({ ...p, language: e.target.value }))}
+                    className={INPUT_CLASS}
                   >
-                    <option value="IMAGE">Image</option>
-                    <option value="VIDEO">Video</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Button</label>
-                  <select
-                    value={form.carouselButtonFormat}
-                    onChange={e => setForm(p => ({ ...p, carouselButtonFormat: e.target.value as CarouselButtonFormat }))}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm"
-                  >
-                    <option value="URL">URL Button</option>
-                    <option value="QUICK_REPLY">Quick Reply Button</option>
+                    {LANGUAGES.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
                   </select>
                 </div>
               </div>
+            )}
 
-              <h3 className="font-bold text-gray-800 mb-1">Carousel Card</h3>
-              <p className="text-sm text-gray-500 mb-3">Carousel templates support up to 10 carousel cards.</p>
-              <div className="flex flex-wrap items-center gap-2 mb-4">
-                {form.carouselCards.map((card, i) => (
-                  <button
-                    key={card.id}
-                    type="button"
-                    onClick={() => setForm(p => ({ ...p, carouselActiveCardId: card.id }))}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold border transition-all ${form.carouselActiveCardId === card.id ? 'bg-[#597ea3] text-white border-[#597ea3]' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}
-                  >
-                    Card {i + 1}
-                    {form.carouselCards.length > 1 && (
-                      <X
-                        className="w-3.5 h-3.5"
-                        onClick={e => { e.stopPropagation(); removeCarouselCard(card.id); }}
-                      />
+            {step === 'header' && (
+              <div>
+                <StepIntro title="Header" optional hint="Tambahkan judul, atau pilih jenis media yang tampil di atas pesan" />
+                <select
+                  value={form.headerType}
+                  onChange={e => {
+                    const headerType = e.target.value as FormState['headerType'];
+                    if (form.headerMediaPreviewUrl) URL.revokeObjectURL(form.headerMediaPreviewUrl);
+                    setHeaderMediaError(null);
+                    setForm(p => ({ ...p, headerType, headerMediaFile: null, headerMediaHandle: null, headerMediaPreviewUrl: null }));
+                  }}
+                  aria-label="Jenis header"
+                  className={clsx(INPUT_CLASS, 'mb-3')}
+                >
+                  <option value="NONE">Tidak ada</option>
+                  <option value="TEXT">Teks</option>
+                  <option value="MEDIA">Media</option>
+                </select>
+
+                {form.headerType === 'TEXT' && (
+                  <input
+                    type="text"
+                    value={form.headerText}
+                    onChange={e => setForm(p => ({ ...p, headerText: e.target.value }))}
+                    placeholder="Teks header"
+                    aria-label="Teks header"
+                    maxLength={60}
+                    className={INPUT_CLASS}
+                  />
+                )}
+
+                {form.headerType === 'MEDIA' && (
+                  <div>
+                    <div className="grid grid-cols-3 gap-3 mb-3">
+                      {MEDIA_TYPES.map(mt => {
+                        const isSelected = form.headerMediaType === mt.value;
+                        return (
+                          <button
+                            key={mt.value}
+                            type="button"
+                            onClick={() => {
+                              if (mt.value === form.headerMediaType) return;
+                              if (form.headerMediaPreviewUrl) URL.revokeObjectURL(form.headerMediaPreviewUrl);
+                              setHeaderMediaError(null);
+                              setForm(p => ({ ...p, headerMediaType: mt.value, headerMediaFile: null, headerMediaHandle: null, headerMediaPreviewUrl: null }));
+                            }}
+                            aria-pressed={isSelected}
+                            className={clsx(optionTileClass(isSelected), 'flex flex-col items-center gap-2 py-5')}
+                          >
+                            <mt.icon className={clsx('w-5 h-5', isSelected ? 'text-accent-strong' : 'text-ink-3')} strokeWidth={ICON_STROKE} />
+                            <span className={clsx('text-sm', isSelected ? 'text-accent-strong font-medium' : 'text-ink-2')}>{mt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {!form.headerMediaFile && !headerMediaUploading && (
+                      <p className="text-sm text-ink-3 mb-3">Unggah media sebelum lanjut ke langkah berikutnya</p>
                     )}
-                  </button>
-                ))}
-                {form.carouselCards.length < 10 && (
-                  <button
-                    type="button"
-                    onClick={addCarouselCard}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-semibold border border-dashed border-gray-300 text-gray-500 hover:border-[#597ea3] hover:text-[#597ea3] transition-all"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add Card
-                  </button>
+
+                    <label className={clsx(BTN_SECONDARY, 'w-full cursor-pointer')}>
+                      <Upload className="w-4 h-4" strokeWidth={ICON_STROKE} />
+                      {HEADER_MEDIA_HINT[form.headerMediaType]}
+                      <input type="file" accept={HEADER_MEDIA_ACCEPT[form.headerMediaType]} className="hidden" onChange={e => void handleHeaderMediaFileChange(e)} />
+                    </label>
+
+                    {headerMediaError && <p className="text-xs text-red-700 mt-2">{headerMediaError}</p>}
+
+                    {(form.headerMediaFile || headerMediaUploading) && (
+                      <div className="flex items-center justify-between gap-3 border border-line rounded-lg px-3 py-2.5 mt-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <FileText className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={ICON_STROKE} />
+                          <div className="min-w-0">
+                            <p className="text-sm text-ink truncate">{form.headerMediaFile?.name ?? 'Mengunggah'}</p>
+                            <p className="font-mono text-xs tnum text-ink-3">
+                              {headerMediaUploading ? 'Mengunggah' : form.headerMediaFile ? formatFileSize(form.headerMediaFile.size) : ''}
+                            </p>
+                          </div>
+                        </div>
+                        {!headerMediaUploading && (
+                          <button type="button" onClick={removeHeaderMedia} className={clsx(ICON_BUTTON, 'hover:text-red-600')} aria-label="Hapus media">
+                            <X className="w-4 h-4" strokeWidth={ICON_STROKE} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
+            )}
 
-              {activeCarouselCard && (
-                <div className="border border-gray-200 rounded-lg p-4 space-y-4">
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">Header</label>
-                    <label className="block w-full text-center px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#597ea3] hover:bg-[#416180] cursor-pointer transition-colors">
-                      {activeCarouselCard.headerFile ? activeCarouselCard.headerFile.name : `Choose ${form.carouselHeaderFormat === 'IMAGE' ? 'JPG or PNG' : 'MP4 or 3GP'} File`}
-                      <input
-                        type="file"
-                        accept={form.carouselHeaderFormat === 'IMAGE' ? HEADER_MEDIA_ACCEPT.IMAGE : HEADER_MEDIA_ACCEPT.VIDEO}
-                        className="hidden"
-                        onChange={e => void handleCarouselCardFileChange(activeCarouselCard.id, e)}
-                      />
-                    </label>
-                    {carouselMediaError[activeCarouselCard.id] && (
-                      <p className="text-xs text-red-600 mt-2">{carouselMediaError[activeCarouselCard.id]}</p>
-                    )}
-                    {carouselUploading[activeCarouselCard.id] && <p className="text-xs text-gray-400 mt-2">Uploading...</p>}
+            {step === 'body' && (
+              <div>
+                <StepIntro title="Body" hint="Tulis isi pesan dalam bahasa yang Anda pilih" />
+                <div className="border border-line rounded-lg overflow-hidden transition-colors duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
+                  <textarea
+                    ref={bodyRef}
+                    value={form.bodyText}
+                    onChange={e => setForm(p => ({ ...p, bodyText: e.target.value }))}
+                    placeholder="Contoh: Hai {{1}}, pesanan kamu dengan nomor {{2}} sudah kami proses."
+                    aria-label="Isi pesan"
+                    rows={5}
+                    maxLength={1024}
+                    className="w-full px-3 py-2 focus:outline-none text-sm text-ink placeholder:text-ink-3 resize-none"
+                  />
+                  <div className="flex items-center justify-between px-2 h-10 border-t border-line bg-surface-page">
+                    <button type="button" onClick={insertVariable} className={clsx(BTN_GHOST, 'h-7 text-xs')}>
+                      <Plus className="w-3.5 h-3.5" strokeWidth={ICON_STROKE} />
+                      Tambah variabel
+                    </button>
+                    <span className="font-mono text-[11px] tnum text-ink-3 pr-1">{form.bodyText.length}/1024</span>
                   </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">Body</label>
-                    <textarea
-                      value={activeCarouselCard.bodyText}
-                      onChange={e => updateCarouselCard(activeCarouselCard.id, { bodyText: e.target.value })}
-                      rows={3}
-                      maxLength={160}
-                      placeholder="Enter the card body text"
-                      className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm resize-none"
-                    />
-                    <p className="text-xs text-gray-400 text-right mt-1">{activeCarouselCard.bodyText.length}/160</p>
+                </div>
+                {bodyVariables.length > 0 && (
+                  <div className="mt-5">
+                    <p className="text-sm font-medium text-ink-2">Contoh isi variabel</p>
+                    <p className="text-sm text-ink-3 mt-0.5 mb-3">Bantu Meta meninjau template dengan contoh isi. Jangan pakai data pelanggan asli.</p>
+                    <div className="space-y-3">
+                      {bodyVariables.map(num => (
+                        <div key={num}>
+                          <label htmlFor={`sample-${num}`} className="block font-mono text-xs text-ink-3 mb-1">{`{{${num}}}`}</label>
+                          <input
+                            id={`sample-${num}`}
+                            type="text"
+                            value={form.bodySamples[num] ?? ''}
+                            onChange={e => setForm(p => ({ ...p, bodySamples: { ...p.bodySamples, [num]: e.target.value } }))}
+                            placeholder={`Contoh isi untuk {{${num}}}`}
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
+                )}
+              </div>
+            )}
 
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                      {form.carouselButtonFormat === 'URL' ? 'URL Buttons' : 'Quick Reply Button'}
-                    </label>
-                    <label className="block text-xs font-semibold text-gray-600 mb-1">Button Text</label>
-                    <input
-                      type="text"
-                      value={activeCarouselCard.buttonText}
-                      onChange={e => updateCarouselCard(activeCarouselCard.id, { buttonText: e.target.value })}
-                      placeholder="Button text"
-                      maxLength={25}
-                      className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm mb-3"
-                    />
-                    {form.carouselButtonFormat === 'URL' && (
-                      <>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Website URL</label>
+            {step === 'footer' && (
+              <div>
+                <StepIntro title="Footer" optional hint="Tambahkan satu baris pendek di bagian bawah pesan" />
+                <input
+                  type="text"
+                  value={form.footerText}
+                  onChange={e => setForm(p => ({ ...p, footerText: e.target.value }))}
+                  placeholder="Teks footer"
+                  aria-label="Teks footer"
+                  maxLength={60}
+                  className={INPUT_CLASS}
+                />
+                <p className="font-mono text-[11px] tnum text-ink-3 text-right mt-1">{form.footerText.length}/60</p>
+              </div>
+            )}
+
+            {step === 'buttons' && (
+              <div>
+                <StepIntro title="Tombol" optional hint="Buat tombol agar pelanggan bisa membalas atau mengambil tindakan" />
+                <select
+                  value={form.buttonType}
+                  onChange={e => {
+                    const bt = e.target.value as FormState['buttonType'];
+                    setForm(p => ({ ...p, buttonType: bt, buttons: bt === 'NONE' ? [] : bt === 'QUICK_REPLY' ? [{ text: '' }] : [{ text: '', actionType: 'URL' as const, url: '' }] }));
+                  }}
+                  aria-label="Jenis tombol"
+                  className={clsx(INPUT_CLASS, 'mb-4')}
+                >
+                  <option value="NONE">Tidak ada</option>
+                  <option value="CALL_TO_ACTION">Call to action</option>
+                  <option value="QUICK_REPLY">Quick reply</option>
+                </select>
+                {form.buttonType === 'QUICK_REPLY' && (
+                  <div className="space-y-2">
+                    {form.buttons.map((btn, i) => (
+                      <div key={i} className="flex gap-2 items-center">
                         <input
-                          type="url"
-                          value={activeCarouselCard.buttonUrl}
-                          onChange={e => updateCarouselCard(activeCarouselCard.id, { buttonUrl: e.target.value })}
-                          placeholder="www.qiscus.com"
-                          className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:border-[#597ea3] focus:outline-none text-sm"
+                          type="text"
+                          value={btn.text}
+                          onChange={e => setForm(p => ({ ...p, buttons: p.buttons.map((b, bi) => bi === i ? { ...b, text: e.target.value } : b) }))}
+                          placeholder="Teks tombol"
+                          aria-label={`Teks tombol ${i + 1}`}
+                          maxLength={25}
+                          className={clsx(INPUT_CLASS, 'flex-1')}
                         />
+                        <button
+                          type="button"
+                          onClick={() => setForm(p => ({ ...p, buttons: p.buttons.filter((_, bi) => bi !== i) }))}
+                          className={clsx(ICON_BUTTON, 'hover:text-red-600')}
+                          aria-label={`Hapus tombol ${i + 1}`}
+                        >
+                          <X className="w-4 h-4" strokeWidth={ICON_STROKE} />
+                        </button>
+                      </div>
+                    ))}
+                    {form.buttons.length < 3 && (
+                      <button type="button" onClick={() => setForm(p => ({ ...p, buttons: [...p.buttons, { text: '' }] }))} className={BTN_GHOST}>
+                        <Plus className="w-4 h-4" strokeWidth={ICON_STROKE} />
+                        Tambah tombol
+                      </button>
+                    )}
+                  </div>
+                )}
+                {form.buttonType === 'CALL_TO_ACTION' && (
+                  <div className="space-y-3">
+                    {form.buttons.map((btn, i) => (
+                      <div key={i} className="border border-line rounded-lg p-3 space-y-2">
+                        <select
+                          value={btn.actionType}
+                          onChange={e => setForm(p => ({ ...p, buttons: p.buttons.map((b, bi) => bi === i ? { ...b, actionType: e.target.value as 'URL' | 'PHONE' } : b) }))}
+                          aria-label={`Jenis aksi tombol ${i + 1}`}
+                          className={INPUT_CLASS}
+                        >
+                          <option value="URL">Kunjungi situs</option>
+                          <option value="PHONE">Telepon</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={btn.text}
+                          onChange={e => setForm(p => ({ ...p, buttons: p.buttons.map((b, bi) => bi === i ? { ...b, text: e.target.value } : b) }))}
+                          placeholder="Teks tombol"
+                          aria-label={`Teks tombol ${i + 1}`}
+                          maxLength={25}
+                          className={INPUT_CLASS}
+                        />
+                        {btn.actionType === 'URL' && (
+                          <input
+                            type="url"
+                            value={btn.url ?? ''}
+                            onChange={e => setForm(p => ({ ...p, buttons: p.buttons.map((b, bi) => bi === i ? { ...b, url: e.target.value } : b) }))}
+                            placeholder="https://"
+                            aria-label={`URL tombol ${i + 1}`}
+                            className={clsx(INPUT_CLASS, 'font-mono')}
+                          />
+                        )}
+                        {btn.actionType === 'PHONE' && (
+                          <input
+                            type="tel"
+                            value={btn.phone ?? ''}
+                            onChange={e => setForm(p => ({ ...p, buttons: p.buttons.map((b, bi) => bi === i ? { ...b, phone: e.target.value } : b) }))}
+                            placeholder="+62"
+                            aria-label={`Nomor telepon tombol ${i + 1}`}
+                            className={clsx(INPUT_CLASS, 'font-mono tnum')}
+                          />
+                        )}
+                      </div>
+                    ))}
+                    {form.buttons.length < 2 && (
+                      <button type="button" onClick={() => setForm(p => ({ ...p, buttons: [...p.buttons, { text: '', actionType: 'URL', url: '' }] }))} className={BTN_GHOST}>
+                        <Plus className="w-4 h-4" strokeWidth={ICON_STROKE} />
+                        Tambah tombol
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {step === 'carousel' && (
+              <div>
+                <StepIntro title="Pengaturan carousel" hint="Format header dan tombol berlaku sama untuk semua kartu di template ini" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                  <div>
+                    <label htmlFor="carousel-header-format" className={LABEL_CLASS}>Format header</label>
+                    <select
+                      id="carousel-header-format"
+                      value={form.carouselHeaderFormat}
+                      onChange={e => {
+                        const carouselHeaderFormat = e.target.value as CarouselHeaderFormat;
+                        setForm(p => {
+                          p.carouselCards.forEach(c => { if (c.headerPreviewUrl) URL.revokeObjectURL(c.headerPreviewUrl); });
+                          return {
+                            ...p,
+                            carouselHeaderFormat,
+                            carouselCards: p.carouselCards.map(c => ({ ...c, headerFile: null, headerHandle: null, headerPreviewUrl: null })),
+                          };
+                        });
+                      }}
+                      className={INPUT_CLASS}
+                    >
+                      <option value="IMAGE">Gambar</option>
+                      <option value="VIDEO">Video</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="carousel-button-format" className={LABEL_CLASS}>Tombol</label>
+                    <select
+                      id="carousel-button-format"
+                      value={form.carouselButtonFormat}
+                      onChange={e => setForm(p => ({ ...p, carouselButtonFormat: e.target.value as CarouselButtonFormat }))}
+                      className={INPUT_CLASS}
+                    >
+                      <option value="URL">Tombol URL</option>
+                      <option value="QUICK_REPLY">Tombol quick reply</option>
+                    </select>
+                  </div>
+                </div>
+
+                <StepIntro title="Kartu carousel" hint="Maksimal 10 kartu per template" />
+                <div className="flex flex-wrap items-center gap-2 mb-4">
+                  {form.carouselCards.map((card, i) => {
+                    const isActive = form.carouselActiveCardId === card.id;
+                    return (
+                      <div
+                        key={card.id}
+                        className={clsx(
+                          'inline-flex items-center h-8 rounded-md border text-sm transition-colors duration-150 ease-out',
+                          isActive ? 'bg-accent-soft text-accent-strong border-accent/30 font-medium' : 'bg-white text-ink-2 border-line hover:bg-surface-page'
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setForm(p => ({ ...p, carouselActiveCardId: card.id }))}
+                          aria-pressed={isActive}
+                          className="h-full px-3"
+                        >
+                          Kartu {i + 1}
+                        </button>
+                        {form.carouselCards.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeCarouselCard(card.id)}
+                            className="h-full pr-2 -ml-1 text-ink-3 hover:text-red-600 transition-colors duration-150"
+                            aria-label={`Hapus kartu ${i + 1}`}
+                          >
+                            <X className="w-3.5 h-3.5" strokeWidth={ICON_STROKE} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {form.carouselCards.length < 10 && (
+                    <button type="button" onClick={addCarouselCard} className={clsx(BTN_GHOST, 'h-8')}>
+                      <Plus className="w-3.5 h-3.5" strokeWidth={ICON_STROKE} />
+                      Tambah kartu
+                    </button>
+                  )}
+                </div>
+
+                {activeCarouselCard && (
+                  <div className="border border-line rounded-lg p-4 space-y-4">
+                    <div>
+                      <p className={LABEL_CLASS}>Header</p>
+                      <label className={clsx(BTN_SECONDARY, 'w-full cursor-pointer')}>
+                        <Upload className="w-4 h-4 shrink-0" strokeWidth={ICON_STROKE} />
+                        <span className="truncate">
+                          {activeCarouselCard.headerFile
+                            ? activeCarouselCard.headerFile.name
+                            : `Pilih file ${form.carouselHeaderFormat === 'IMAGE' ? 'JPG atau PNG' : 'MP4 atau 3GP'}`}
+                        </span>
+                        <input
+                          type="file"
+                          accept={form.carouselHeaderFormat === 'IMAGE' ? HEADER_MEDIA_ACCEPT.IMAGE : HEADER_MEDIA_ACCEPT.VIDEO}
+                          className="hidden"
+                          onChange={e => void handleCarouselCardFileChange(activeCarouselCard.id, e)}
+                        />
+                      </label>
+                      {carouselMediaError[activeCarouselCard.id] && (
+                        <p className="text-xs text-red-700 mt-2">{carouselMediaError[activeCarouselCard.id]}</p>
+                      )}
+                      {carouselUploading[activeCarouselCard.id] && <p className="text-xs text-ink-3 mt-2">Mengunggah</p>}
+                    </div>
+
+                    <div>
+                      <label htmlFor="card-body" className={LABEL_CLASS}>Body</label>
+                      <textarea
+                        id="card-body"
+                        value={activeCarouselCard.bodyText}
+                        onChange={e => updateCarouselCard(activeCarouselCard.id, { bodyText: e.target.value })}
+                        rows={3}
+                        maxLength={160}
+                        placeholder="Teks isi kartu"
+                        className={TEXTAREA_CLASS}
+                      />
+                      <p className="font-mono text-[11px] tnum text-ink-3 text-right mt-1">{activeCarouselCard.bodyText.length}/160</p>
+                    </div>
+
+                    <div>
+                      <p className={LABEL_CLASS}>{form.carouselButtonFormat === 'URL' ? 'Tombol URL' : 'Tombol quick reply'}</p>
+                      <div className="space-y-3">
+                        <div>
+                          <label htmlFor="card-button-text" className="block text-xs text-ink-3 mb-1">Teks tombol</label>
+                          <input
+                            id="card-button-text"
+                            type="text"
+                            value={activeCarouselCard.buttonText}
+                            onChange={e => updateCarouselCard(activeCarouselCard.id, { buttonText: e.target.value })}
+                            placeholder="Teks tombol"
+                            maxLength={25}
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                        {form.carouselButtonFormat === 'URL' && (
+                          <div>
+                            <label htmlFor="card-button-url" className="block text-xs text-ink-3 mb-1">URL situs</label>
+                            <input
+                              id="card-button-url"
+                              type="url"
+                              value={activeCarouselCard.buttonUrl}
+                              onChange={e => updateCarouselCard(activeCarouselCard.id, { buttonUrl: e.target.value })}
+                              placeholder="https://"
+                              className={clsx(INPUT_CLASS, 'font-mono')}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {step === 'summary' && (
+              <div>
+                <StepIntro title="Ringkasan template" hint="Periksa struktur template sebelum diajukan ke Meta" />
+                <div className="border border-line rounded-lg overflow-hidden">
+                  <DetailList
+                    rows={[
+                      ['Akun WhatsApp', 'Sharing Happiness'],
+                      ['Nama template', <span key="name" className="font-mono text-xs">{form.name}</span>],
+                      ['Kategori', categoryLabel],
+                      ...(form.category === 'MARKETING' ? [['Jenis pesan', messageTypeLabel] as [string, React.ReactNode]] : []),
+                      ['Bahasa', languageLabel],
+                    ]}
+                  />
+                  <div className="border-t border-line px-4 py-3">
+                    <p className="text-xs text-ink-3 mb-2">Isi pesan</p>
+                    {isCarousel ? (
+                      <>
+                        <p className="text-sm text-ink whitespace-pre-wrap mb-3">{form.bodyText}</p>
+                        <div className="flex gap-2 overflow-x-auto pb-1">
+                          {form.carouselCards.map((card, i) => (
+                            <CarouselCardThumb key={card.id} card={card} index={i} headerFormat={form.carouselHeaderFormat} />
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {form.headerType === 'TEXT' && form.headerText && <p className="text-sm font-medium text-ink mb-1">{form.headerText}</p>}
+                        {form.headerType === 'MEDIA' && form.headerMediaFile && (
+                          <div className="flex items-center gap-2 bg-surface-page border border-line rounded-lg px-3 py-2 mb-2">
+                            <HeaderMediaIcon type={form.headerMediaType} className="w-4 h-4 text-ink-3 shrink-0" />
+                            <span className="text-xs text-ink-2 truncate">{form.headerMediaFile.name}</span>
+                          </div>
+                        )}
+                        <p className="text-sm text-ink whitespace-pre-wrap">{form.bodyText}</p>
+                        {form.footerText && <p className="text-xs text-ink-3 mt-2">{form.footerText}</p>}
+                        {filledButtons.length > 0 && (
+                          <div className="flex gap-2 mt-3 flex-wrap">
+                            {filledButtons.map((b, i) => (
+                              <span key={i} className="inline-flex items-center h-6 px-2 rounded-md border border-line text-xs text-ink-2">{b.text}</span>
+                            ))}
+                          </div>
+                        )}
                       </>
                     )}
                   </div>
                 </div>
-              )}
-            </div>
-          )}
-
-          {step === 'summary' && (
-            <div>
-              <h3 className="font-bold text-gray-800 mb-1">Summary Your Broadcast Template</h3>
-              <p className="text-sm text-gray-500 mb-4">Review your broadcast structure before submitting the template.</p>
-              <div className="border border-gray-200 rounded-lg overflow-hidden text-sm">
-                {[
-                  ['WhatsApp Account', 'Sharing Happiness'],
-                  ['Template Name', form.name],
-                  ['Category', categoryLabel],
-                  ...(form.category === 'MARKETING' ? [['Message Type', messageTypeLabel]] : []),
-                  ['Language', languageLabel],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex border-b border-gray-100 last:border-0">
-                    <div className="px-4 py-3 text-gray-500 w-44 shrink-0">{k}</div>
-                    <div className="px-4 py-3 font-semibold text-gray-800">{v}</div>
-                  </div>
-                ))}
-                <div className="border border-[#597ea3] m-3 rounded-lg p-4">
-                  <p className="text-xs text-gray-400 mb-1">Content</p>
-                  {isCarouselFlow(form.category, form.messageType) ? (
-                    <>
-                      <p className="font-semibold text-gray-800 whitespace-pre-wrap mb-3">{form.bodyText}</p>
-                      <div className="flex gap-2 overflow-x-auto pb-1">
-                        {form.carouselCards.map((card, i) => (
-                          <div key={card.id} className="shrink-0 w-40 border border-gray-100 rounded-lg overflow-hidden bg-gray-50">
-                            <div className="h-20 bg-gray-100 flex items-center justify-center">
-                              {card.headerPreviewUrl ? (
-                                form.carouselHeaderFormat === 'IMAGE' ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={card.headerPreviewUrl} alt="" className="w-full h-full object-cover" />
-                                ) : (
-                                  <video src={card.headerPreviewUrl} className="w-full h-full object-cover" />
-                                )
-                              ) : (
-                                <ImageIcon className="w-5 h-5 text-gray-300" />
-                              )}
-                            </div>
-                            <div className="p-2">
-                              <p className="text-xs text-gray-700 truncate">{card.bodyText || `Card ${i + 1}`}</p>
-                              {card.buttonText && <p className="text-xs text-[#597ea3] font-semibold truncate mt-1">{card.buttonText}</p>}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      {form.headerType === 'TEXT' && form.headerText && <p className="font-bold text-gray-900 mb-1">{form.headerText}</p>}
-                      {form.headerType === 'MEDIA' && form.headerMediaFile && (
-                        <div className="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 mb-2">
-                          {form.headerMediaType === 'IMAGE' && <ImageIcon className="w-4 h-4 text-gray-400 shrink-0" />}
-                          {form.headerMediaType === 'VIDEO' && <VideoIcon className="w-4 h-4 text-gray-400 shrink-0" />}
-                          {form.headerMediaType === 'DOCUMENT' && <FileText className="w-4 h-4 text-gray-400 shrink-0" />}
-                          <span className="text-xs text-gray-600 truncate">{form.headerMediaFile.name}</span>
-                        </div>
-                      )}
-                      <p className="font-semibold text-gray-800 whitespace-pre-wrap">{form.bodyText}</p>
-                      {form.footerText && <p className="text-xs text-gray-400 mt-2 italic">{form.footerText}</p>}
-                      {form.buttons.filter(b => b.text).length > 0 && (
-                        <div className="flex gap-2 mt-3 flex-wrap">
-                          {form.buttons.filter(b => b.text).map((b, i) => <span key={i} className="text-xs border border-[#597ea3] text-[#597ea3] px-3 py-1 rounded-lg">{b.text}</span>)}
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
-          <div className="flex justify-between mt-6 pt-4 border-t border-gray-100">
-            <button onClick={goBack} className="px-6 py-2.5 border border-gray-300 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-all">
-              {stepIndex === 0 ? 'Cancel' : 'Back'}
+          <div className="flex justify-between gap-2 px-5 py-4 border-t border-line">
+            <button type="button" onClick={goBack} className={BTN_SECONDARY}>
+              {stepIndex === 0 ? 'Batal' : 'Kembali'}
             </button>
             {step !== 'summary' ? (
-              <button onClick={goNext} className="px-8 py-2.5 bg-[#597ea3] text-white rounded-lg text-sm font-semibold hover:bg-[#416180] transition-all">Next</button>
+              <button type="button" onClick={goNext} className={BTN_PRIMARY}>Lanjut</button>
             ) : (
-              <button onClick={() => void handleSubmit()} disabled={submitting} className="px-8 py-2.5 bg-[#597ea3] text-white rounded-lg text-sm font-semibold hover:bg-[#416180] transition-all disabled:opacity-50">
-                {submitting ? 'Submitting...' : 'Submit Template'}
+              <button type="button" onClick={() => void handleSubmit()} disabled={submitting} className={BTN_PRIMARY}>
+                {submitting ? 'Mengajukan' : 'Ajukan template'}
               </button>
             )}
           </div>
         </div>
 
-        {/* Preview */}
-        <div className="bg-[#ede7dc] rounded-xl p-4 sticky top-0">
-          <p className="font-bold text-gray-800 mb-3">Preview</p>
-          <div className="bg-white rounded-xl shadow-sm p-4 min-h-[80px]">
-            {isCarouselFlow(form.category, form.messageType) ? (
-              <>
-                <p className="text-sm text-gray-800 whitespace-pre-wrap mb-3">{form.bodyText || <span className="text-gray-300 not-italic">—</span>}</p>
-                <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-                  {form.carouselCards.map((card, i) => (
-                    <div key={card.id} className="shrink-0 w-32 border border-gray-100 rounded-lg overflow-hidden">
-                      <div className="h-16 bg-gray-100 flex items-center justify-center">
-                        {card.headerPreviewUrl ? (
-                          form.carouselHeaderFormat === 'IMAGE' ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={card.headerPreviewUrl} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <video src={card.headerPreviewUrl} className="w-full h-full object-cover" />
-                          )
-                        ) : (
-                          <ImageIcon className="w-5 h-5 text-gray-300" />
-                        )}
-                      </div>
-                      <div className="p-2">
-                        <p className="text-[11px] text-gray-700 truncate">{card.bodyText || `Card ${i + 1}`}</p>
-                        {card.buttonText && <p className="text-[11px] text-[#0093E9] font-medium truncate mt-1">{card.buttonText}</p>}
-                      </div>
+        <TemplatePreviewPanel className="lg:sticky lg:top-0">
+          {isCarousel ? (
+            <>
+              <p className="text-sm text-ink whitespace-pre-wrap leading-5 mb-3">{form.bodyText || <span className="text-ink-3">—</span>}</p>
+              <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+                {form.carouselCards.map((card, i) => (
+                  <CarouselCardThumb key={card.id} card={card} index={i} headerFormat={form.carouselHeaderFormat} />
+                ))}
+              </div>
+              <p className="text-right font-mono text-[11px] tnum text-ink-3 mt-1">{previewTime}</p>
+            </>
+          ) : (
+            <>
+              {form.headerType === 'TEXT' && form.headerText && <p className="font-medium text-ink text-sm mb-1">{form.headerText}</p>}
+              {form.headerType === 'MEDIA' && (
+                <div className="mb-2">
+                  {form.headerMediaType === 'IMAGE' && form.headerMediaPreviewUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={form.headerMediaPreviewUrl} alt="" className="w-full rounded-lg max-h-40 object-cover" />
+                  )}
+                  {form.headerMediaType === 'VIDEO' && form.headerMediaPreviewUrl && (
+                    <video src={form.headerMediaPreviewUrl} className="w-full rounded-lg max-h-40" controls />
+                  )}
+                  {form.headerMediaType === 'DOCUMENT' && form.headerMediaFile && (
+                    <div className="flex items-center gap-2 bg-surface-page border border-line rounded-lg px-3 py-2.5">
+                      <FileText className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={ICON_STROKE} />
+                      <span className="text-xs text-ink-2 truncate">{form.headerMediaFile.name}</span>
+                    </div>
+                  )}
+                  {!form.headerMediaFile && (
+                    <div className="flex items-center justify-center bg-surface-raised rounded-lg h-24 text-ink-3">
+                      <HeaderMediaIcon type={form.headerMediaType} className="w-5 h-5" />
+                    </div>
+                  )}
+                </div>
+              )}
+              <p className="text-sm text-ink whitespace-pre-wrap leading-5">{form.bodyText || <span className="text-ink-3">—</span>}</p>
+              {form.footerText && <p className="text-xs text-ink-3 mt-2">{form.footerText}</p>}
+              <p className="text-right font-mono text-[11px] tnum text-ink-3 mt-1">{previewTime}</p>
+              {filledButtons.length > 0 && (
+                <div className="mt-2 -mb-1">
+                  {filledButtons.map((b, i) => (
+                    <div key={i} className="flex items-center justify-center gap-1.5 h-9 border-t border-line text-sm font-medium text-accent-strong">
+                      <Reply className="w-3.5 h-3.5" strokeWidth={ICON_STROKE} />
+                      {b.text}
                     </div>
                   ))}
                 </div>
-              </>
-            ) : (
-              <>
-                {form.headerType === 'TEXT' && form.headerText && <p className="font-bold text-gray-900 text-sm mb-1">{form.headerText}</p>}
-                {form.headerType === 'MEDIA' && (
-                  <div className="mb-2">
-                    {form.headerMediaType === 'IMAGE' && form.headerMediaPreviewUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={form.headerMediaPreviewUrl} alt="" className="w-full rounded-lg max-h-40 object-cover" />
-                    )}
-                    {form.headerMediaType === 'VIDEO' && form.headerMediaPreviewUrl && (
-                      <video src={form.headerMediaPreviewUrl} className="w-full rounded-lg max-h-40" controls />
-                    )}
-                    {form.headerMediaType === 'DOCUMENT' && form.headerMediaFile && (
-                      <div className="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2.5">
-                        <FileText className="w-5 h-5 text-gray-400 shrink-0" />
-                        <span className="text-xs text-gray-600 truncate">{form.headerMediaFile.name}</span>
-                      </div>
-                    )}
-                    {!form.headerMediaFile && (
-                      <div className="flex items-center justify-center bg-gray-100 rounded-lg h-24 text-gray-300">
-                        {form.headerMediaType === 'IMAGE' && <ImageIcon className="w-6 h-6" />}
-                        {form.headerMediaType === 'VIDEO' && <VideoIcon className="w-6 h-6" />}
-                        {form.headerMediaType === 'DOCUMENT' && <FileText className="w-6 h-6" />}
-                      </div>
-                    )}
-                  </div>
-                )}
-                <p className="text-sm text-gray-800 whitespace-pre-wrap">{form.bodyText || <span className="text-gray-300 not-italic">—</span>}</p>
-                {form.footerText && <p className="text-xs text-gray-400 mt-2">{form.footerText}</p>}
-                {form.buttons.filter(b => b.text).length > 0 && (
-                  <div className="border-t border-gray-100 mt-3 pt-2 space-y-1.5">
-                    {form.buttons.filter(b => b.text).map((b, i) => (
-                      <div key={i} className="text-center text-sm text-[#0093E9] font-medium">{b.text}</div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-            <p className="text-right text-xs text-gray-400 mt-2">5:09 AM</p>
-          </div>
-        </div>
+              )}
+            </>
+          )}
+        </TemplatePreviewPanel>
+      </div>
+    </ViewShell>
+  );
+}
+
+function StepIntro({ title, hint, optional }: { title: string; hint: string; optional?: boolean }) {
+  return (
+    <div className="mb-4">
+      <h3 className="text-sm font-medium text-ink">
+        {title}
+        {optional && <span className="font-normal text-ink-3"> (opsional)</span>}
+      </h3>
+      <p className="text-sm text-ink-3 mt-0.5">{hint}</p>
+    </div>
+  );
+}
+
+function HeaderMediaIcon({ type, className }: { type: HeaderMediaType; className: string }) {
+  const Icon = type === 'VIDEO' ? VideoIcon : type === 'DOCUMENT' ? FileText : ImageIcon;
+  return <Icon className={className} strokeWidth={ICON_STROKE} />;
+}
+
+function CarouselCardThumb({ card, index, headerFormat }: { card: CarouselCard; index: number; headerFormat: CarouselHeaderFormat }) {
+  return (
+    <div className="shrink-0 w-32 border border-line rounded-lg overflow-hidden bg-white">
+      <div className="h-16 bg-surface-raised flex items-center justify-center">
+        {card.headerPreviewUrl ? (
+          headerFormat === 'IMAGE' ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={card.headerPreviewUrl} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <video src={card.headerPreviewUrl} className="w-full h-full object-cover" />
+          )
+        ) : (
+          <ImageIcon className="w-5 h-5 text-ink-3" strokeWidth={ICON_STROKE} />
+        )}
+      </div>
+      <div className="p-2">
+        <p className="text-[11px] text-ink truncate">{card.bodyText || `Kartu ${index + 1}`}</p>
+        {card.buttonText && <p className="text-[11px] text-accent-strong font-medium truncate mt-1">{card.buttonText}</p>}
       </div>
     </div>
   );

@@ -4,7 +4,9 @@ import { formatDistanceToNow } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import DashboardCard, { EmptyState } from './DashboardCard';
 import ChannelIcon from '@/components/common/ChannelIcon';
-import { initials } from './dashboardFormat';
+import Avatar from '@/components/ui/Avatar';
+import WaitingStamp from '@/components/ui/WaitingStamp';
+import { isAwaitingReply } from '@/lib/waiting';
 import type { Channel, Conversation } from '@/types';
 
 const MAX_ROWS = 6;
@@ -16,11 +18,12 @@ function timeAgo(iso: string): string {
   return `${distance} lalu`;
 }
 
-function statusBadge(conv: Conversation): { label: string; className: string } {
-  if (conv.status === 'RESOLVED') return { label: 'Selesai', className: 'bg-emerald-50 text-emerald-600' };
-  if (conv.status === 'PENDING') return { label: 'Pending', className: 'bg-violet-50 text-violet-600' };
-  if (conv.lastMessageDirection === 'INBOUND') return { label: 'Menunggu', className: 'bg-amber-50 text-amber-600' };
-  return { label: 'Terbuka', className: 'bg-blue-50 text-blue-600' };
+/** Status as quiet text with a dot; only meaning gets color. */
+function statusBadge(conv: Conversation): { label: string; dotClassName: string } {
+  if (conv.status === 'RESOLVED') return { label: 'Selesai', dotClassName: 'bg-green-600' };
+  if (conv.status === 'PENDING') return { label: 'Tertunda', dotClassName: 'bg-gray-400' };
+  if (conv.lastMessageDirection === 'INBOUND') return { label: 'Menunggu', dotClassName: 'bg-accent' };
+  return { label: 'Terbuka', dotClassName: 'bg-gray-300' };
 }
 
 interface RecentConversationsTableProps {
@@ -33,8 +36,8 @@ export default function RecentConversationsTable({ conversations, onViewAll }: R
 
   return (
     <DashboardCard
-      title="Percakapan Masuk Terakhir"
-      action={onViewAll ? { label: 'Lihat Semua', onClick: onViewAll } : undefined}
+      title="Percakapan terakhir"
+      action={onViewAll ? { label: 'Lihat semua', onClick: onViewAll } : undefined}
     >
       {rows.length === 0 ? (
         <EmptyState message="Belum ada percakapan" />
@@ -43,15 +46,15 @@ export default function RecentConversationsTable({ conversations, onViewAll }: R
         // whatever is left and truncates, and the channel shows as a badge on the avatar.
         <table className="w-full table-fixed text-sm">
           <thead>
-            <tr className="text-left text-xs font-semibold text-gray-500 bg-saas-bg">
-              <th className="py-2.5 px-3 rounded-l-lg w-[38%] sm:w-[30%]">Pelanggan</th>
-              <th className="py-2.5 px-3 hidden sm:table-cell">Pesan Terakhir</th>
-              <th className="py-2.5 px-3 w-24">Status</th>
-              <th className="py-2.5 px-3 w-24 hidden md:table-cell">Agent</th>
-              <th className="py-2.5 px-3 w-28 rounded-r-lg">Waktu</th>
+            <tr className="text-left text-xs font-medium text-ink-3 border-b border-line">
+              <th className="h-9 pr-3 font-medium w-[38%] sm:w-[30%]">Pelanggan</th>
+              <th className="h-9 px-3 font-medium hidden sm:table-cell">Pesan terakhir</th>
+              <th className="h-9 px-3 font-medium w-28">Status</th>
+              <th className="h-9 px-3 font-medium w-24 hidden md:table-cell">Agent</th>
+              <th className="h-9 pl-3 font-medium w-28 text-right">Waktu</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-saas-border">
+          <tbody className="divide-y divide-line">
             {rows.map((conv) => (
               <ConversationRow key={conv.id} conv={conv} />
             ))}
@@ -69,32 +72,41 @@ function ConversationRow({ conv }: { conv: Conversation }) {
 
   return (
     <tr className="align-middle">
-      <td className="py-3 px-3">
+      <td className="py-2.5 pr-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative shrink-0" title={CHANNEL_LABEL[channel]}>
-            <div className="w-9 h-9 rounded-full bg-saas-200 text-saas-800 flex items-center justify-center text-xs font-bold">
-              {initials(name)}
-            </div>
-            <ChannelIcon channel={channel} className="w-4 h-4 absolute -bottom-0.5 -right-0.5" />
+            <Avatar name={name} size="sm" />
+            <ChannelIcon channel={channel} className="w-4 h-4 absolute -bottom-1 -right-1" />
           </div>
           <div className="min-w-0">
-            <p className="font-semibold text-saas-text-primary truncate">{name}</p>
-            {conv.contact?.name && <p className="text-xs text-gray-400 truncate">{conv.contact.phoneNumber}</p>}
+            <p className="text-ink truncate">{name}</p>
+            {conv.contact?.name && (
+              <p className="font-mono text-[11px] text-ink-3 truncate">{conv.contact.phoneNumber}</p>
+            )}
           </div>
         </div>
       </td>
-      <td className="py-3 px-3 hidden sm:table-cell">
-        <p className="text-gray-600 truncate" title={conv.lastMessageText ?? ''}>
-          {conv.lastMessageText || <span className="italic text-gray-400">Media</span>}
+      <td className="py-2.5 px-3 hidden sm:table-cell">
+        <p className="text-ink-2 truncate" title={conv.lastMessageText ?? ''}>
+          {conv.lastMessageText || <span className="text-ink-3">Media</span>}
         </p>
       </td>
-      <td className="py-3 px-3">
-        <span className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${badge.className}`}>{badge.label}</span>
+      <td className="py-2.5 px-3">
+        <span className="inline-flex items-center gap-1.5 text-xs text-ink-2 whitespace-nowrap">
+          <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClassName}`} aria-hidden />
+          {badge.label}
+        </span>
       </td>
-      <td className="py-3 px-3 text-gray-600 truncate hidden md:table-cell" title={conv.assignedAgent?.name}>
-        {conv.assignedAgent?.name ?? <span className="text-gray-400">—</span>}
+      <td className="py-2.5 px-3 text-ink-2 truncate hidden md:table-cell" title={conv.assignedAgent?.name}>
+        {conv.assignedAgent?.name ?? <span className="text-ink-3">—</span>}
       </td>
-      <td className="py-3 px-3 text-xs text-gray-500 truncate">{timeAgo(conv.lastMessageAt)}</td>
+      <td className="py-2.5 pl-3 text-right">
+        {isAwaitingReply(conv) ? (
+          <WaitingStamp since={conv.lastMessageAt} />
+        ) : (
+          <span className="font-mono text-[11px] text-ink-3 truncate block">{timeAgo(conv.lastMessageAt)}</span>
+        )}
+      </td>
     </tr>
   );
 }

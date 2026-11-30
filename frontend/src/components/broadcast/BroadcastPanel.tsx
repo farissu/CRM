@@ -1,30 +1,36 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Send, Layout, RefreshCw, Plus, Trash2, ChevronRight } from 'lucide-react';
+import clsx from 'clsx';
+import { Send, LayoutTemplate, RefreshCw, Plus, Trash2, Search } from 'lucide-react';
 import type { MessageTemplate } from '@/types';
 import { templateApi } from '@/lib/api';
+import PageHeader from '@/components/ui/PageHeader';
 import CreateTemplateWizard from './CreateTemplateWizard';
 import OutboundMessageList from './OutboundMessageList';
 import TemplateDetail from './TemplateDetail';
+import {
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  CARD_CLASS,
+  EmptyState,
+  ErrorNotice,
+  ICON_BUTTON,
+  ICON_STROKE,
+  INPUT_CLASS,
+  LANGUAGE_LABELS,
+  StatusBadge,
+  TABLE_HEAD_ROW,
+  TD_CLASS,
+  TD_MUTED_CLASS,
+  TEMPLATE_STATUS,
+  TH_CLASS,
+  TR_CLASS,
+  ViewShell,
+  formatCategory,
+} from './broadcastUi';
 
 type SubView = 'wa-broadcast' | 'wa-templates';
-
-const STATUS_COLORS: Record<string, string> = {
-  APPROVED: 'bg-green-100 text-green-700',
-  PENDING: 'bg-yellow-100 text-yellow-700',
-  REJECTED: 'bg-red-100 text-red-700',
-  PAUSED: 'bg-gray-100 text-gray-600',
-  DISABLED: 'bg-gray-100 text-gray-400',
-};
-
-const STATUS_DOT: Record<string, string> = {
-  APPROVED: 'bg-green-500',
-  PENDING: 'bg-yellow-500',
-  REJECTED: 'bg-red-500',
-  PAUSED: 'bg-gray-400',
-  DISABLED: 'bg-gray-300',
-};
 
 export default function BroadcastPanel() {
   const [activeView, setActiveView] = useState<SubView>('wa-templates');
@@ -49,7 +55,7 @@ export default function BroadcastPanel() {
       const res = await templateApi.getTemplates();
       setTemplates(res.templates);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load templates');
+      setError(err instanceof Error ? err.message : 'Gagal memuat template');
     } finally {
       setLoading(false);
     }
@@ -62,20 +68,20 @@ export default function BroadcastPanel() {
       const res = await templateApi.syncTemplates();
       setTemplates(res.templates);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to sync');
+      setError(err instanceof Error ? err.message : 'Gagal menyinkronkan template');
     } finally {
       setSyncing(false);
     }
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Delete template "${name}"? This cannot be undone.`)) return;
+    if (!window.confirm(`Hapus template "${name}"? Tindakan ini tidak bisa dibatalkan.`)) return;
     try {
       setDeletingId(id);
       await templateApi.deleteTemplate(id);
       setTemplates(prev => prev.filter(t => t.id !== id));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to delete');
+      setError(err instanceof Error ? err.message : 'Gagal menghapus template');
     } finally {
       setDeletingId(null);
     }
@@ -89,178 +95,206 @@ export default function BroadcastPanel() {
     setSelectedTemplate(null);
   };
 
-  if (showWizard) {
-    return (
-      <div className="flex-1 flex overflow-hidden">
-        <LeftNav activeView={activeView} onChangeView={handleChangeView} />
+  const renderTemplatesView = () => {
+    if (showWizard) {
+      return (
         <CreateTemplateWizard
           onBack={() => setShowWizard(false)}
           onSuccess={() => { setShowWizard(false); void loadTemplates(); }}
         />
-      </div>
-    );
-  }
-
-  if (selectedTemplate) {
+      );
+    }
+    if (selectedTemplate) {
+      return <TemplateDetail template={selectedTemplate} onBack={() => setSelectedTemplate(null)} />;
+    }
     return (
-      <div className="flex-1 flex overflow-hidden">
-        <LeftNav activeView={activeView} onChangeView={handleChangeView} />
-        <div className="flex-1 overflow-y-auto bg-[#f7f9fc]">
-          <TemplateDetail template={selectedTemplate} onBack={() => setSelectedTemplate(null)} />
-        </div>
-      </div>
-    );
-  }
+      <ViewShell
+        header={
+          <PageHeader
+            title="Template WhatsApp"
+            subtitle="Pesan yang disetujui Meta untuk dikirim lewat broadcast"
+            actions={
+              <>
+                <button type="button" onClick={() => void handleSync()} disabled={syncing} className={BTN_SECONDARY}>
+                  <RefreshCw className={clsx('w-4 h-4', syncing && 'animate-spin')} strokeWidth={ICON_STROKE} />
+                  Sinkronkan
+                </button>
+                <button type="button" onClick={() => setShowWizard(true)} className={BTN_PRIMARY}>
+                  <Plus className="w-4 h-4" strokeWidth={ICON_STROKE} />
+                  Buat template
+                </button>
+              </>
+            }
+          />
+        }
+      >
+        {error && <ErrorNotice message={error} />}
 
-  return (
-    <div className="flex-1 flex overflow-hidden">
-      <LeftNav activeView={activeView} onChangeView={handleChangeView} />
-
-      <div className="flex-1 overflow-y-auto bg-[#f7f9fc]">
-
-        {activeView === 'wa-broadcast' && <OutboundMessageList />}
-
-        {activeView === 'wa-templates' && (
-          <div className="p-8">
-            <div className="mb-6">
-              <h2 className="text-2xl font-bold text-gray-900">WhatsApp Templates</h2>
-              <p className="text-sm text-gray-500 mt-0.5">Under Broadcast Template Details, you will be able to view your template in your preferred language.</p>
+        <div className={clsx(CARD_CLASS, 'overflow-hidden')}>
+          <div className="flex items-center justify-between gap-3 px-4 py-3 flex-wrap">
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-3" strokeWidth={ICON_STROKE} />
+              <input
+                type="text"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Cari template"
+                aria-label="Cari template"
+                className={clsx(INPUT_CLASS, 'pl-9')}
+              />
             </div>
-
-            {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4 text-sm text-red-700">{error}</div>
+            {!loading && templates.length > 0 && (
+              <span className="font-mono text-xs tnum text-ink-3">{filtered.length} template</span>
             )}
+          </div>
 
-            <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-                <div className="relative w-64">
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    placeholder="Search template name"
-                    className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:border-[#597ea3] focus:outline-none"
-                  />
-                  <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><circle cx="11" cy="11" r="8" /><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35" /></svg>
-                </div>
-                <div className="flex items-center gap-3">
-                  <button onClick={() => void handleSync()} disabled={syncing} className="flex items-center gap-1.5 text-[#597ea3] font-semibold text-sm hover:opacity-80 disabled:opacity-50 transition-opacity">
-                    <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
-                    Sync Now
-                  </button>
-                  <button onClick={() => setShowWizard(true)} className="flex items-center gap-1.5 bg-[#597ea3] text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-[#416180] transition-all">
-                    <Plus className="w-4 h-4" />
-                    New Template
-                  </button>
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="flex items-center justify-center py-16 text-gray-400">
-                  <RefreshCw className="w-5 h-5 animate-spin mr-2" />
-                  <span className="text-sm">Loading templates...</span>
-                </div>
-              ) : filtered.length === 0 ? (
-                <div className="text-center py-16">
-                  <div className="text-4xl mb-3">📋</div>
-                  <p className="text-gray-500 text-sm mb-4">
-                    {search ? 'No templates match your search.' : 'No templates yet. Create your first template to get started.'}
-                  </p>
-                  {!search && (
-                    <button onClick={() => setShowWizard(true)} className="inline-flex items-center gap-2 bg-[#597ea3] text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-[#416180] transition-all">
-                      <Plus className="w-4 h-4" />New Template
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 py-16 text-sm text-ink-3 border-t border-line">
+              <RefreshCw className="w-4 h-4 animate-spin" strokeWidth={ICON_STROKE} />
+              Memuat template
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="border-t border-line">
+              <EmptyState
+                icon={LayoutTemplate}
+                title={search ? 'Tidak ada template yang cocok' : 'Belum ada template'}
+                hint={search ? 'Coba kata kunci lain' : 'Buat template pertama, lalu kirim lewat broadcast setelah disetujui Meta'}
+                action={
+                  !search && (
+                    <button type="button" onClick={() => setShowWizard(true)} className={BTN_PRIMARY}>
+                      <Plus className="w-4 h-4" strokeWidth={ICON_STROKE} />
+                      Buat template
                     </button>
-                  )}
-                </div>
-              ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-gray-100">
-                      <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Name</th>
-                      <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">WhatsApp Account</th>
-                      <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Category</th>
-                      <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
-                      <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Languages</th>
-                      <th className="px-3 py-3" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map(t => (
-                      <tr key={t.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                        <td className="px-5 py-4">
-                          <button onClick={() => setSelectedTemplate(t)} className="text-[#597ea3] font-semibold hover:underline">{t.name}</button>
-                        </td>
-                        <td className="px-5 py-4 text-gray-700">Sharing Happiness</td>
-                        <td className="px-5 py-4 text-gray-700 font-medium">
-                          {t.category.charAt(0) + t.category.slice(1).toLowerCase()}
-                        </td>
-                        <td className="px-5 py-4">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_COLORS[t.status] ?? 'bg-gray-100 text-gray-600'}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT[t.status] ?? 'bg-gray-400'}`} />
-                            {t.status.charAt(0) + t.status.slice(1).toLowerCase()}
-                          </span>
-                        </td>
-                        <td className="px-5 py-4">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#eef6ff] text-[#597ea3]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#597ea3] shrink-0" />
-                            {t.language === 'id' ? 'Indonesian' : t.language === 'en_US' ? 'English (US)' : t.language}
-                          </span>
-                        </td>
-                        <td className="px-3 py-4">
+                  )
+                }
+              />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className={TABLE_HEAD_ROW}>
+                    <th className={TH_CLASS}>Nama</th>
+                    <th className={TH_CLASS}>Akun WhatsApp</th>
+                    <th className={TH_CLASS}>Kategori</th>
+                    <th className={TH_CLASS}>Status</th>
+                    <th className={TH_CLASS}>Bahasa</th>
+                    <th className="w-12" aria-label="Aksi" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map(t => {
+                    const status = TEMPLATE_STATUS[t.status];
+                    return (
+                      <tr key={t.id} className={TR_CLASS}>
+                        <td className={TD_CLASS}>
                           <button
+                            type="button"
+                            onClick={() => setSelectedTemplate(t)}
+                            className="font-medium text-ink hover:text-accent-strong transition-colors duration-150 text-left"
+                          >
+                            {t.name}
+                          </button>
+                        </td>
+                        <td className={TD_MUTED_CLASS}>Sharing Happiness</td>
+                        <td className={TD_MUTED_CLASS}>{formatCategory(t.category)}</td>
+                        <td className="px-4">
+                          {status ? <StatusBadge tone={status.tone}>{status.label}</StatusBadge> : <StatusBadge tone="neutral">{t.status}</StatusBadge>}
+                        </td>
+                        <td className={TD_MUTED_CLASS}>{LANGUAGE_LABELS[t.language] ?? t.language}</td>
+                        <td className="px-2 text-right">
+                          <button
+                            type="button"
                             onClick={() => void handleDelete(t.id, t.name)}
                             disabled={deletingId === t.id}
-                            className="text-gray-300 hover:text-red-400 transition-colors disabled:opacity-50"
-                            title="Delete"
+                            className={clsx(ICON_BUTTON, 'hover:text-red-600')}
+                            aria-label={`Hapus template ${t.name}`}
+                            title="Hapus"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-4 h-4" strokeWidth={ICON_STROKE} />
                           </button>
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="border-t border-gray-100">
-                      <td colSpan={6} className="px-5 py-2.5 text-xs text-gray-400 text-right">
-                        1 / {Math.ceil(filtered.length / 10)} · {filtered.length} templates
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              )}
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+          )}
+        </div>
+      </ViewShell>
+    );
+  };
 
-function LeftNav({ activeView, onChangeView }: { activeView: SubView; onChangeView: (v: SubView) => void }) {
   return (
-    <div className="w-56 bg-white border-r border-gray-200 flex flex-col py-5 shrink-0">
-      <div className="px-4 mb-3">
-        <p className="text-xs font-bold text-gray-800 px-2 mb-2">Outbound Message</p>
-        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider px-2 mb-1">Broadcast</p>
-        <NavBtn icon={<Send className="w-4 h-4" />} label="WhatsApp Broadcast" active={activeView === 'wa-broadcast'} onClick={() => onChangeView('wa-broadcast')} />
-      </div>
-      <div className="px-4">
-        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider px-2 mb-1">Templates</p>
-        <NavBtn icon={<Layout className="w-4 h-4" />} label="WhatsApp Templates" active={activeView === 'wa-templates'} onClick={() => onChangeView('wa-templates')} />
-      </div>
+    <div className="flex-1 min-w-0 flex flex-col md:flex-row overflow-hidden">
+      <SubNav activeView={activeView} onChangeView={handleChangeView} />
+      <main className="flex-1 min-w-0 min-h-0 flex flex-col bg-surface-page overflow-hidden">
+        {activeView === 'wa-broadcast' ? <OutboundMessageList /> : renderTemplatesView()}
+      </main>
     </div>
   );
 }
 
-function NavBtn({ icon, label, active, onClick }: { icon: React.ReactNode; label: string; active: boolean; onClick: () => void }) {
+interface SubNavProps {
+  activeView: SubView;
+  onChangeView: (v: SubView) => void;
+}
+
+const SUB_NAV_ITEMS: { view: SubView; section: string; label: string; icon: React.ElementType }[] = [
+  { view: 'wa-broadcast', section: 'Broadcast', label: 'Broadcast WhatsApp', icon: Send },
+  { view: 'wa-templates', section: 'Template', label: 'Template WhatsApp', icon: LayoutTemplate },
+];
+
+function SubNav({ activeView, onChangeView }: SubNavProps) {
+  return (
+    <>
+      {/* Desktop: secondary sidebar */}
+      <nav aria-label="Menu broadcast" className="hidden md:flex w-60 bg-white border-r border-line flex-col px-3 py-4 shrink-0">
+        <p className="px-3 text-sm font-medium text-ink mb-2">Pesan keluar</p>
+        {SUB_NAV_ITEMS.map(item => (
+          <div key={item.view}>
+            <p className="px-3 pt-6 pb-2 text-xs font-medium text-ink-3">{item.section}</p>
+            <NavRow item={item} active={activeView === item.view} onClick={() => onChangeView(item.view)} />
+          </div>
+        ))}
+      </nav>
+
+      {/* Mobile: segmented switch */}
+      <nav aria-label="Menu broadcast" className="md:hidden flex gap-1 p-2 bg-white border-b border-line shrink-0">
+        {SUB_NAV_ITEMS.map(item => (
+          <button
+            key={item.view}
+            type="button"
+            onClick={() => onChangeView(item.view)}
+            aria-current={activeView === item.view ? 'page' : undefined}
+            className={clsx(
+              'flex-1 h-9 rounded-lg text-sm font-medium transition-colors duration-150 ease-out',
+              activeView === item.view ? 'bg-accent-soft text-accent-strong' : 'text-ink-2 hover:bg-surface-raised'
+            )}
+          >
+            {item.section}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+function NavRow({ item, active, onClick }: { item: (typeof SUB_NAV_ITEMS)[number]; active: boolean; onClick: () => void }) {
+  const Icon = item.icon;
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-left group ${active ? 'bg-[#eef6ff] text-[#597ea3] font-semibold' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-800'}`}
+      aria-current={active ? 'page' : undefined}
+      className={clsx(
+        'w-full h-9 flex items-center gap-2.5 px-3 rounded-lg text-sm text-left transition-colors duration-150 ease-out',
+        active ? 'bg-accent-soft text-accent-strong font-medium' : 'text-ink-2 hover:bg-surface-raised hover:text-ink'
+      )}
     >
-      <span className={active ? 'text-[#597ea3]' : 'text-gray-400 group-hover:text-gray-600'}>{icon}</span>
-      <span className="flex-1 leading-tight">{label}</span>
-      {active && <ChevronRight className="w-3.5 h-3.5 text-[#597ea3] shrink-0" />}
+      <Icon className={clsx('w-4 h-4 shrink-0', active ? 'text-accent-strong' : 'text-ink-3')} strokeWidth={ICON_STROKE} />
+      <span className="truncate">{item.label}</span>
     </button>
   );
 }

@@ -1,4 +1,4 @@
-import { ArrowRight, MessageSquareDot } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { formatNumber } from './dashboardFormat';
 
 interface AwaitingReplyCardProps {
@@ -7,34 +7,29 @@ interface AwaitingReplyCardProps {
   onOpenInbox?: () => void;
 }
 
+/** Customers waiting on the team, in the same quiet dot-and-mono language as the inbox's waiting stamp. */
 export default function AwaitingReplyCard({ total, unassigned, onOpenInbox }: AwaitingReplyCardProps) {
   return (
-    <section className="bg-white rounded-2xl border border-saas-border shadow-soft-sm p-5 flex flex-col">
-      <h3 className="text-base font-bold text-saas-text-primary mb-4">Percakapan Belum Dibalas</h3>
-      <div className="flex items-center gap-4 flex-1">
-        <div className="w-14 h-14 rounded-2xl bg-pink-50 text-pink-500 flex items-center justify-center shrink-0">
-          <MessageSquareDot className="w-7 h-7" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-3xl font-bold text-saas-text-primary leading-none">{formatNumber(total)}</p>
-          <p className="text-xs text-gray-500 mt-1.5">Pelanggan menunggu balasan</p>
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-saas-border">
-        <p className="text-xs text-gray-500">
-          <span className="font-semibold text-saas-text-primary">{formatNumber(unassigned)}</span> belum di-assign agent
-        </p>
-        {onOpenInbox && (
-          <button
-            type="button"
-            onClick={onOpenInbox}
-            aria-label="Buka inbox"
-            className="w-8 h-8 rounded-lg border border-saas-border flex items-center justify-center text-gray-500 hover:bg-saas-bg"
-          >
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+    <section className="bg-white rounded-xl border border-line p-5 md:p-6 flex flex-col min-w-0">
+      <h3 className="text-[15px] leading-6 font-medium text-ink">Belum dibalas</h3>
+      <p className="text-xs text-ink-3 leading-4">Pelanggan yang menunggu balasan</p>
+
+      <p className="mt-5 text-[28px] leading-8 font-medium text-ink tnum">{formatNumber(total)}</p>
+      <p className="mt-2 inline-flex items-center gap-1.5 font-mono text-xs text-ink-2 tnum">
+        <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden />
+        {formatNumber(unassigned)} belum ditugaskan
+      </p>
+
+      {onOpenInbox && (
+        <button
+          type="button"
+          onClick={onOpenInbox}
+          className="mt-auto pt-5 self-start flex items-center gap-1 text-xs font-medium text-accent-strong hover:text-ink transition-colors duration-150 ease-out"
+        >
+          Buka inbox
+          <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+        </button>
+      )}
     </section>
   );
 }

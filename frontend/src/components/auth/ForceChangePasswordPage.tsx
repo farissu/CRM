@@ -2,10 +2,14 @@
 
 import React, { useState } from 'react';
 import { agentApi } from '@/lib/api';
+import { INPUT, LABEL, NOTICE_ERROR } from '@/components/settings/formStyles';
+import AuthCard, { AUTH_SUBMIT } from './AuthCard';
 
 interface ForceChangePasswordPageProps {
   onPasswordChanged: () => void;
 }
+
+const MIN_PASSWORD_LENGTH = 8;
 
 export default function ForceChangePasswordPage({ onPasswordChanged }: ForceChangePasswordPageProps) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -18,12 +22,12 @@ export default function ForceChangePasswordPage({ onPasswordChanged }: ForceChan
     e.preventDefault();
     setError('');
 
-    if (newPassword.length < 8) {
-      setError('New password must be at least 8 characters');
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setError(`Kata sandi baru minimal ${MIN_PASSWORD_LENGTH} karakter`);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError('Password confirmation does not match');
+      setError('Konfirmasi kata sandi tidak cocok');
       return;
     }
 
@@ -32,84 +36,73 @@ export default function ForceChangePasswordPage({ onPasswordChanged }: ForceChan
       await agentApi.changePassword({ currentPassword, newPassword });
       onPasswordChanged();
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to change password');
+      setError(err.response?.data?.error || 'Gagal mengganti kata sandi');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-saas-primary-blue via-saas-secondary-blue to-saas-accent-blue">
-      <div className="bg-white rounded-3xl shadow-soft p-10 w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-saas-text-primary mb-2">Set a New Password</h1>
-          <p className="text-gray-600 font-medium">
-            This account is using a temporary password. Please set your own password before continuing.
-          </p>
+    <AuthCard
+      title="Buat kata sandi baru"
+      description="Akun ini masih memakai kata sandi sementara. Ganti dengan kata sandi Anda sendiri sebelum lanjut."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <div className={NOTICE_ERROR}>{error}</div>}
+
+        <div>
+          <label htmlFor="currentPassword" className={LABEL}>
+            Kata sandi sementara
+          </label>
+          <input
+            id="currentPassword"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            className={INPUT}
+            required
+            disabled={loading}
+          />
         </div>
 
-        <form onSubmit={handleSubmit}>
-          {error && (
-            <div className="bg-red-50 border-2 border-red-200 text-red-700 px-4 py-3 rounded-2xl mb-6 font-medium">
-              {error}
-            </div>
-          )}
-
-          <div className="mb-5">
-            <label htmlFor="currentPassword" className="block text-saas-text-primary font-semibold mb-2">
-              Temporary Password
-            </label>
-            <input
-              id="currentPassword"
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full px-5 py-4 border-2 border-saas-border rounded-2xl focus:outline-none focus:ring-2 focus:ring-saas-primary-blue focus:border-transparent transition-all duration-200 font-medium"
-              required
-              disabled={loading}
-            />
-          </div>
-
-          <div className="mb-5">
-            <label htmlFor="newPassword" className="block text-saas-text-primary font-semibold mb-2">
-              New Password
-            </label>
-            <input
-              id="newPassword"
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-5 py-4 border-2 border-saas-border rounded-2xl focus:outline-none focus:ring-2 focus:ring-saas-primary-blue focus:border-transparent transition-all duration-200 font-medium"
-              placeholder="At least 8 characters"
-              required
-              disabled={loading}
-            />
-          </div>
-
-          <div className="mb-7">
-            <label htmlFor="confirmPassword" className="block text-saas-text-primary font-semibold mb-2">
-              Confirm New Password
-            </label>
-            <input
-              id="confirmPassword"
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full px-5 py-4 border-2 border-saas-border rounded-2xl focus:outline-none focus:ring-2 focus:ring-saas-primary-blue focus:border-transparent transition-all duration-200 font-medium"
-              required
-              disabled={loading}
-            />
-          </div>
-
-          <button
-            type="submit"
+        <div>
+          <label htmlFor="newPassword" className={LABEL}>
+            Kata sandi baru
+          </label>
+          <input
+            id="newPassword"
+            type="password"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            className={INPUT}
+            placeholder={`Minimal ${MIN_PASSWORD_LENGTH} karakter`}
+            required
             disabled={loading}
-            className="w-full bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white py-4 rounded-2xl font-bold hover:shadow-soft transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.02] disabled:hover:scale-100 shadow-soft-sm"
-          >
-            {loading ? 'Saving...' : 'Set Password & Continue'}
-          </button>
-        </form>
-      </div>
-    </div>
+          />
+        </div>
+
+        <div>
+          <label htmlFor="confirmPassword" className={LABEL}>
+            Konfirmasi kata sandi
+          </label>
+          <input
+            id="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className={INPUT}
+            required
+            disabled={loading}
+          />
+        </div>
+
+        <button type="submit" disabled={loading} className={AUTH_SUBMIT}>
+          {loading ? 'Menyimpan…' : 'Simpan dan lanjutkan'}
+        </button>
+      </form>
+    </AuthCard>
   );
 }

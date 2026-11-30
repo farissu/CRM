@@ -1,12 +1,30 @@
 import React, { useState, useEffect } from 'react';
-import { Zap, Shield, Save, X, Instagram, CheckCircle2, AlertCircle } from 'lucide-react';
+import clsx from 'clsx';
+import { Check, X, Instagram } from 'lucide-react';
 import WhatsAppIcon from '@/components/common/WhatsAppIcon';
 import type { Agent, Company } from '@/types';
 import { companyApi, messageApi } from '@/lib/api';
+import {
+  BUTTON_PRIMARY,
+  CARD,
+  CARD_DESCRIPTION,
+  CARD_TITLE,
+  ICON,
+  ICON_BUTTON,
+  ICON_STROKE,
+  INPUT,
+  LABEL,
+  NOTICE_ERROR,
+  NOTICE_SUCCESS,
+  SECTION_DESCRIPTION,
+  SECTION_TITLE,
+} from '../formStyles';
 
 interface ApiIntegrationTabProps {
   agent?: Agent;
 }
+
+const SAVED_NOTICE_MS = 3000;
 
 export default function ApiIntegrationTab({ agent }: ApiIntegrationTabProps) {
   const [webhookData, setWebhookData] = useState({ webhookUrl: '', webhookCallbackUrl: '' });
@@ -33,21 +51,21 @@ export default function ApiIntegrationTab({ agent }: ApiIntegrationTabProps) {
         setWebhookData({ webhookUrl: userCompany.webhookUrl || '', webhookCallbackUrl: userCompany.webhookCallbackUrl || '' });
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load webhook configuration');
+      setError(err instanceof Error ? err.message : 'Gagal memuat konfigurasi webhook');
     }
   };
 
   const handleSaveWebhook = async () => {
-    if (!agent?.companyId) { setError('No company associated with your account'); return; }
+    if (!agent?.companyId) { setError('Akun Anda belum terhubung ke perusahaan'); return; }
     try {
       setWebhookLoading(true);
       setError(null);
       setWebhookSuccess(false);
       await companyApi.updateWebhook(agent.companyId, webhookData);
       setWebhookSuccess(true);
-      setTimeout(() => setWebhookSuccess(false), 3000);
+      setTimeout(() => setWebhookSuccess(false), SAVED_NOTICE_MS);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to save webhook configuration';
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan konfigurasi webhook';
       setError((err as { response?: { data?: { error?: string } } }).response?.data?.error ?? msg);
     } finally {
       setWebhookLoading(false);
@@ -55,99 +73,102 @@ export default function ApiIntegrationTab({ agent }: ApiIntegrationTabProps) {
   };
 
   return (
-    <div className="max-w-3xl">
-      <h2 className="text-2xl font-bold text-saas-text-primary mb-2">API Integration</h2>
-      <p className="text-gray-600 mb-6">Configure webhook URLs for WhatsApp Business API or other messaging platforms</p>
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h2 className={SECTION_TITLE}>Integrasi API</h2>
+        <p className={SECTION_DESCRIPTION}>Status kanal dan URL webhook untuk WhatsApp Business API atau platform pesan lain</p>
+      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        <ChannelStatusCard
-          icon={<WhatsAppIcon className="w-5 h-5 text-white" />}
-          iconBg="bg-green-500"
+      <ul className="bg-white rounded-xl border border-line divide-y divide-line">
+        <ChannelStatusRow
+          icon={<WhatsAppIcon className="w-4 h-4" />}
           name="WhatsApp"
           connected={channelsStatus?.whatsapp ?? null}
         />
-        <ChannelStatusCard
-          icon={<Instagram className="w-5 h-5 text-white" />}
-          iconBg="bg-gradient-to-br from-purple-500 via-pink-500 to-orange-400"
+        <ChannelStatusRow
+          icon={<Instagram className={ICON} strokeWidth={ICON_STROKE} />}
           name="Instagram DM"
           connected={channelsStatus?.instagram ?? null}
         />
-      </div>
+      </ul>
 
       {error && (
-        <div className="bg-red-50 border-2 border-red-200 rounded-xl p-4 mb-4 flex items-center gap-3">
-          <X className="w-5 h-5 text-red-500 flex-shrink-0" />
-          <p className="text-red-800 font-semibold">{error}</p>
-          <button onClick={() => setError(null)} className="ml-auto text-red-500"><X className="w-4 h-4" /></button>
+        <div className={NOTICE_ERROR}>
+          <span className="flex-1">{error}</span>
+          <button type="button" onClick={() => setError(null)} className={ICON_BUTTON} aria-label="Tutup">
+            <X className={ICON} strokeWidth={ICON_STROKE} />
+          </button>
         </div>
       )}
 
       {webhookSuccess && (
-        <div className="bg-green-50 border-2 border-green-200 rounded-xl p-4 mb-4 flex items-center gap-3">
-          <Save className="w-5 h-5 text-green-500" />
-          <p className="text-green-800 font-semibold">Webhook configuration saved successfully!</p>
+        <div className={NOTICE_SUCCESS}>
+          <Check className={ICON} strokeWidth={ICON_STROKE} />
+          Konfigurasi webhook tersimpan
         </div>
       )}
 
-      <div className="bg-white rounded-2xl p-6 border border-saas-border space-y-6">
+      <section className={`${CARD} space-y-6`}>
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
-            <Zap className="w-4 h-4" />Webhook URL (Incoming Messages)
-          </label>
-          <p className="text-xs text-gray-500 mb-2">This URL will receive incoming messages from your customers via WhatsApp or other platforms</p>
-          <input type="url" value={webhookData.webhookUrl} onChange={(e) => setWebhookData({ ...webhookData, webhookUrl: e.target.value })} className="w-full px-4 py-3 border-2 border-saas-border rounded-xl focus:border-saas-primary-blue focus:outline-none transition-all duration-200 font-medium" placeholder="https://your-domain.com/api/webhook/incoming" />
+          <h3 className={CARD_TITLE}>Webhook</h3>
+          <p className={CARD_DESCRIPTION}>Endpoint harus menerima permintaan POST berisi JSON. Gunakan HTTPS.</p>
         </div>
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
-            <Zap className="w-4 h-4" />Webhook Callback URL (Status Updates)
-          </label>
-          <p className="text-xs text-gray-500 mb-2">This URL will receive status updates (sent, delivered, read) for messages you send</p>
-          <input type="url" value={webhookData.webhookCallbackUrl} onChange={(e) => setWebhookData({ ...webhookData, webhookCallbackUrl: e.target.value })} className="w-full px-4 py-3 border-2 border-saas-border rounded-xl focus:border-saas-primary-blue focus:outline-none transition-all duration-200 font-medium" placeholder="https://your-domain.com/api/webhook/status" />
+          <label htmlFor="webhook-url" className={LABEL}>URL webhook pesan masuk</label>
+          <input
+            id="webhook-url"
+            type="url"
+            value={webhookData.webhookUrl}
+            onChange={(e) => setWebhookData({ ...webhookData, webhookUrl: e.target.value })}
+            className={`${INPUT} font-mono`}
+            placeholder="https://domain-anda.com/api/webhook/incoming"
+          />
+          <p className="text-xs text-ink-3 mt-1.5">Menerima pesan dari pelanggan lewat WhatsApp atau platform lain</p>
         </div>
-        <button onClick={() => void handleSaveWebhook()} disabled={webhookLoading} className="w-full bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white px-5 py-3 rounded-xl font-semibold hover:scale-102 transition-all duration-200 shadow-soft-sm disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2">
-          <Save className="w-5 h-5" />{webhookLoading ? 'Saving...' : 'Save Configuration'}
-        </button>
-        <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-4">
-          <h4 className="font-bold text-blue-900 mb-2 flex items-center gap-2"><Shield className="w-4 h-4" />How it works</h4>
-          <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
-            <li><strong>Incoming Webhook:</strong> Receives POST requests when customers send messages</li>
-            <li><strong>Status Webhook:</strong> Receives POST requests for message delivery status updates</li>
-            <li>Make sure your webhook endpoints can accept POST requests with JSON payloads</li>
-            <li>Use HTTPS for secure communication</li>
-          </ul>
+        <div>
+          <label htmlFor="webhook-callback-url" className={LABEL}>URL callback status</label>
+          <input
+            id="webhook-callback-url"
+            type="url"
+            value={webhookData.webhookCallbackUrl}
+            onChange={(e) => setWebhookData({ ...webhookData, webhookCallbackUrl: e.target.value })}
+            className={`${INPUT} font-mono`}
+            placeholder="https://domain-anda.com/api/webhook/status"
+          />
+          <p className="text-xs text-ink-3 mt-1.5">Menerima status terkirim, diterima, dan dibaca untuk pesan yang Anda kirim</p>
         </div>
-      </div>
+        <div className="flex justify-end">
+          <button type="button" onClick={() => void handleSaveWebhook()} disabled={webhookLoading} className={BUTTON_PRIMARY}>
+            {webhookLoading ? 'Menyimpan…' : 'Simpan konfigurasi'}
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
 
-interface ChannelStatusCardProps {
+interface ChannelStatusRowProps {
   icon: React.ReactNode;
-  iconBg: string;
   name: string;
   connected: boolean | null;
 }
 
-function ChannelStatusCard({ icon, iconBg, name, connected }: ChannelStatusCardProps) {
+function ChannelStatusRow({ icon, name, connected }: ChannelStatusRowProps) {
+  const status =
+    connected === null
+      ? { text: 'Memeriksa…', dot: 'bg-gray-300', tone: 'text-ink-3' }
+      : connected
+        ? { text: 'Terhubung', dot: 'bg-green-600', tone: 'text-ink-2' }
+        : { text: 'Belum terhubung, tambahkan kredensial di .env', dot: 'bg-amber-500', tone: 'text-amber-700' };
+
   return (
-    <div className="bg-white rounded-2xl p-4 border border-saas-border flex items-center gap-3">
-      <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${iconBg}`}>
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-saas-text-primary truncate">{name}</p>
-        {connected === null ? (
-          <p className="text-xs text-gray-400">Checking...</p>
-        ) : connected ? (
-          <p className="text-xs text-green-600 font-medium flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" />Connected
-          </p>
-        ) : (
-          <p className="text-xs text-amber-600 font-medium flex items-center gap-1">
-            <AlertCircle className="w-3.5 h-3.5" />Not connected — add credentials in .env
-          </p>
-        )}
-      </div>
-    </div>
+    <li className="h-12 flex items-center gap-3 px-4">
+      <span className="text-ink-3 flex-shrink-0">{icon}</span>
+      <span className="text-sm font-medium text-ink flex-shrink-0">{name}</span>
+      <span className={clsx('ml-auto flex items-center gap-2 text-sm min-w-0', status.tone)}>
+        <span className={clsx('w-1.5 h-1.5 rounded-full flex-shrink-0', status.dot)} aria-hidden />
+        <span className="truncate">{status.text}</span>
+      </span>
+    </li>
   );
 }

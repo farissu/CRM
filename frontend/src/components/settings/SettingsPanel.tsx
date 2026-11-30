@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { User, Bell, Tag, Building2, Users, Zap, MessageSquareText, Clock } from 'lucide-react';
 import type { Agent } from '@/types';
+import PageHeader from '@/components/ui/PageHeader';
 import TabButton from './TabButton';
 import ProfileTab from './tabs/ProfileTab';
 import CompaniesTab from './tabs/CompaniesTab';
@@ -9,6 +10,8 @@ import LabelsTab from './tabs/LabelsTab';
 import QuickReplyTab from './tabs/QuickReplyTab';
 import ApiIntegrationTab from './tabs/ApiIntegrationTab';
 import AutoReplyTab from './tabs/AutoReplyTab';
+import { CARD, ICON, ICON_STROKE, SECTION_DESCRIPTION, SECTION_TITLE } from './formStyles';
+
 type SettingsTab = 'profile' | 'companies' | 'agents' | 'labels' | 'quick-reply' | 'auto-reply' | 'api-integration' | 'notifications';
 
 interface SettingsPanelProps {
@@ -18,44 +21,56 @@ interface SettingsPanelProps {
   defaultTab?: SettingsTab;
 }
 
+interface TabEntry {
+  tab: SettingsTab;
+  label: string;
+  icon: React.ReactNode;
+  isAdminOnly: boolean;
+  /** Not shown in the menu yet; flip to false once the feature exists. */
+  isHidden?: boolean;
+}
+
+const TAB_ENTRIES: TabEntry[] = [
+  { tab: 'profile', label: 'Akun', icon: <User className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: true },
+  { tab: 'companies', label: 'Perusahaan', icon: <Building2 className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: true },
+  { tab: 'agents', label: 'Agent', icon: <Users className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: true },
+  { tab: 'labels', label: 'Label', icon: <Tag className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: false },
+  { tab: 'quick-reply', label: 'Balasan cepat', icon: <MessageSquareText className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: false },
+  { tab: 'auto-reply', label: 'Balasan otomatis', icon: <Clock className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: false },
+  { tab: 'api-integration', label: 'Integrasi API', icon: <Zap className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: true },
+  { tab: 'notifications', label: 'Notifikasi', icon: <Bell className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: true, isHidden: true },
+];
+
 export default function SettingsPanel({ agent, onProfileUpdate, defaultTab }: SettingsPanelProps) {
   // AGENT only manages the day-to-day inbox settings — everything administrative
   // (own profile, companies, agents, API keys, notifications) stays ADMIN+ only.
   const isPlainAgent = agent?.role === 'AGENT';
   const [activeTab, setActiveTab] = useState<SettingsTab>(defaultTab || (isPlainAgent ? 'labels' : 'profile'));
+  const entries = TAB_ENTRIES.filter((entry) => !entry.isHidden && (!isPlainAgent || !entry.isAdminOnly));
 
   return (
-    <div className="flex-1 flex flex-col bg-saas-bg">
-      <div className="bg-saas-secondary-blue text-white px-6 py-5 shadow-soft">
-        <h1 className="text-3xl font-bold leading-none">Settings</h1>
-        <p className="text-sm text-white/80 font-medium mt-1">Manage your preferences and labels</p>
-      </div>
+    <div className="flex-1 min-w-0 flex flex-col bg-surface-page">
+      <PageHeader title="Pengaturan" />
 
-      <div className="flex-1 flex overflow-hidden">
-        <div className="w-64 bg-white border-r border-saas-border p-4">
-          <nav className="space-y-1">
-            {!isPlainAgent && (
-              <TabButton icon={<User className="w-5 h-5" />} label="Account Management" active={activeTab === 'profile'} onClick={() => setActiveTab('profile')} />
-            )}
-            {!isPlainAgent && (
-              <TabButton icon={<Building2 className="w-5 h-5" />} label="Companies" active={activeTab === 'companies'} onClick={() => setActiveTab('companies')} />
-            )}
-            {!isPlainAgent && (
-              <TabButton icon={<Users className="w-5 h-5" />} label="Agents" active={activeTab === 'agents'} onClick={() => setActiveTab('agents')} />
-            )}
-            <TabButton icon={<Tag className="w-5 h-5" />} label="Labels" active={activeTab === 'labels'} onClick={() => setActiveTab('labels')} />
-            <TabButton icon={<MessageSquareText className="w-5 h-5" />} label="Quick Reply" active={activeTab === 'quick-reply'} onClick={() => setActiveTab('quick-reply')} />
-            <TabButton icon={<Clock className="w-5 h-5" />} label="Auto Reply" active={activeTab === 'auto-reply'} onClick={() => setActiveTab('auto-reply')} />
-            {!isPlainAgent && (
-              <TabButton icon={<Zap className="w-5 h-5" />} label="API Integration" active={activeTab === 'api-integration'} onClick={() => setActiveTab('api-integration')} />
-            )}
-            {!isPlainAgent && (
-              <TabButton icon={<Bell className="w-5 h-5" />} label="Notifications" active={activeTab === 'notifications'} onClick={() => setActiveTab('notifications')} />
-            )}
-          </nav>
-        </div>
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+        <nav
+          aria-label="Bagian pengaturan"
+          className="md:w-60 flex-shrink-0 bg-white border-b md:border-b-0 md:border-r border-line p-2 md:p-3 overflow-x-auto"
+        >
+          <div className="flex md:flex-col gap-1 md:gap-0.5">
+            {entries.map((entry) => (
+              <TabButton
+                key={entry.tab}
+                icon={entry.icon}
+                label={entry.label}
+                active={activeTab === entry.tab}
+                onClick={() => setActiveTab(entry.tab)}
+              />
+            ))}
+          </div>
+        </nav>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 min-w-0 overflow-y-auto p-4 md:p-8">
           {!isPlainAgent && activeTab === 'profile' && <ProfileTab agent={agent} onProfileUpdate={onProfileUpdate} />}
           {!isPlainAgent && activeTab === 'companies' && <CompaniesTab agent={agent} />}
           {!isPlainAgent && activeTab === 'agents' && <AgentsTab agent={agent} />}
@@ -64,10 +79,13 @@ export default function SettingsPanel({ agent, onProfileUpdate, defaultTab }: Se
           {activeTab === 'auto-reply' && <AutoReplyTab />}
           {!isPlainAgent && activeTab === 'api-integration' && <ApiIntegrationTab agent={agent} />}
           {!isPlainAgent && activeTab === 'notifications' && (
-            <div className="max-w-3xl">
-              <h2 className="text-2xl font-bold text-saas-text-primary mb-6">Notification Preferences</h2>
-              <div className="bg-white rounded-2xl p-6 border border-saas-border">
-                <p className="text-gray-600">Notification settings coming soon...</p>
+            <div className="max-w-3xl space-y-6">
+              <div>
+                <h2 className={SECTION_TITLE}>Notifikasi</h2>
+                <p className={SECTION_DESCRIPTION}>Atur kapan Waku memberi tahu Anda</p>
+              </div>
+              <div className={CARD}>
+                <p className="text-sm text-ink-3">Pengaturan notifikasi belum tersedia</p>
               </div>
             </div>
           )}
@@ -76,4 +94,3 @@ export default function SettingsPanel({ agent, onProfileUpdate, defaultTab }: Se
     </div>
   );
 }
-

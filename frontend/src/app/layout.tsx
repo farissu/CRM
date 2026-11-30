@@ -1,13 +1,28 @@
 import type { Metadata, Viewport } from 'next';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import '@/styles/globals.css';
 import PwaRegister from '@/components/layout/PwaRegister';
 
+const fontSans = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const fontMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-mono',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
   title: 'Waku',
-  description: 'Waku - Manage WhatsApp conversations with Wappin integration',
+  description: 'Kotak masuk WhatsApp dan Instagram bersama untuk tim layanan pelanggan',
   manifest: '/manifest.json',
   icons: {
-    icon: '/icon.svg',
+    icon: '/logo.svg',
     apple: '/apple-touch-icon.png',
   },
   appleWebApp: {
@@ -20,7 +35,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#597ea3',
+  themeColor: '#fafafa',
 };
 
 export default function RootLayout({
@@ -29,13 +44,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-      </head>
-      <body className="font-sans">
+    <html lang="id" className={`${fontSans.variable} ${fontMono.variable}`}>
+      <body className="font-sans bg-surface-page text-ink">
         <PwaRegister />
         {children}
       </body>

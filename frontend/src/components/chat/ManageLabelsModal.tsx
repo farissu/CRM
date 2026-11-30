@@ -74,46 +74,47 @@ export default function ManageLabelsModal({
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
+        className="fixed inset-0 bg-black/40 z-40"
         onClick={onClose}
       />
 
       {/* Modal */}
-      <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-3xl shadow-soft max-w-md w-full max-h-[80vh] overflow-hidden flex flex-col">
+      <div className="fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="manage-labels-title"
+          className="pointer-events-auto bg-white rounded-2xl border border-line shadow-float max-w-md w-full max-h-[80vh] overflow-hidden flex flex-col"
+        >
           {/* Header */}
-          <div className="bg-saas-secondary-blue text-white px-6 py-5 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
-                <Tag className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-xl font-bold">Manage Labels</h2>
-                <p className="text-sm text-white/80">{contact.name || contact.phoneNumber}</p>
-              </div>
+          <div className="px-6 h-16 border-b border-line flex items-center justify-between gap-3 flex-shrink-0">
+            <div className="min-w-0">
+              <h2 id="manage-labels-title" className="text-base font-medium text-ink leading-6">Kelola label</h2>
+              <p className="text-xs text-ink-3 truncate">{contact.name || contact.phoneNumber}</p>
             </div>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-white/10 rounded-xl transition-all duration-200"
+              className="w-9 h-9 flex items-center justify-center text-ink-2 hover:bg-surface-raised rounded-lg transition-colors duration-150"
+              aria-label="Tutup"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" strokeWidth={1.5} />
             </button>
           </div>
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="flex-1 overflow-y-auto p-2">
             {loading ? (
               <div className="flex items-center justify-center py-12">
-                <div className="animate-spin rounded-full h-10 w-10 border-4 border-saas-primary-blue border-t-transparent"></div>
+                <div className="animate-spin rounded-full h-6 w-6 border-2 border-accent border-t-transparent"></div>
               </div>
             ) : allLabels.length === 0 ? (
-              <div className="text-center py-12">
-                <Tag className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                <p className="text-gray-600 font-medium">No labels available</p>
-                <p className="text-gray-500 text-sm mt-1">Create labels in Settings first</p>
+              <div className="text-center py-12 px-4">
+                <Tag className="w-6 h-6 text-ink-3 mx-auto mb-3" strokeWidth={1.5} />
+                <p className="text-sm font-medium text-ink">Belum ada label</p>
+                <p className="text-sm text-ink-3 mt-1">Buat label dulu di Pengaturan</p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="flex flex-col gap-0.5">
                 {allLabels.map((label) => {
                   const isAssigned = contactLabelIds.has(label.id);
                   return (
@@ -121,29 +122,16 @@ export default function ManageLabelsModal({
                       key={label.id}
                       onClick={() => toggleLabel(label.id)}
                       disabled={updating}
-                      className={`w-full flex items-center justify-between p-4 rounded-xl transition-all duration-200 border-2 ${
-                        isAssigned
-                          ? 'border-saas-primary-blue bg-saas-primary-blue/5 hover:bg-saas-primary-blue/10'
-                          : 'border-saas-border hover:border-saas-primary-blue/50 hover:bg-gray-50'
+                      aria-pressed={isAssigned}
+                      className={`w-full flex items-center justify-between gap-3 h-10 px-3 rounded-lg transition-colors duration-150 ease-out ${
+                        isAssigned ? 'bg-accent-soft' : 'hover:bg-surface-raised'
                       } disabled:opacity-50`}
                     >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center shadow-soft-sm"
-                          style={{ backgroundColor: label.color }}
-                        >
-                          <Tag className="w-5 h-5 text-white" />
-                        </div>
-                        <div className="text-left">
-                          <p className="font-bold text-saas-text-primary">{label.name}</p>
-                          <p className="text-xs text-gray-500">{label.color}</p>
-                        </div>
-                      </div>
-                      {isAssigned && (
-                        <div className="w-8 h-8 rounded-full bg-saas-primary-blue flex items-center justify-center">
-                          <Check className="w-5 h-5 text-white" />
-                        </div>
-                      )}
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: label.color }} />
+                        <span className="text-sm text-ink truncate">{label.name}</span>
+                      </span>
+                      {isAssigned && <Check className="w-4 h-4 text-accent-strong flex-shrink-0" strokeWidth={1.5} />}
                     </button>
                   );
                 })}
@@ -152,12 +140,12 @@ export default function ManageLabelsModal({
           </div>
 
           {/* Footer */}
-          <div className="px-6 py-4 border-t border-saas-border bg-gray-50">
+          <div className="px-6 py-3 border-t border-line flex justify-end flex-shrink-0">
             <button
               onClick={onClose}
-              className="w-full bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white px-5 py-3 rounded-xl font-semibold hover:scale-102 transition-all duration-200 shadow-soft-sm"
+              className="h-9 px-4 rounded-lg bg-accent-strong bg-grad-button text-white text-sm font-medium hover:bg-saas-800 transition-colors duration-150 ease-out"
             >
-              Done
+              Selesai
             </button>
           </div>
         </div>

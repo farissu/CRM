@@ -13,6 +13,9 @@ const TEMPLATE_STATUS_LABEL: Record<string, string> = {
   DISABLED: 'dinonaktifkan',
 };
 
+const ICON_CLASS = 'w-4 h-4';
+const ICON_STROKE = 1.5;
+
 interface AlertItem {
   key: string;
   tone: 'danger' | 'warning';
@@ -24,8 +27,8 @@ interface AlertItem {
 }
 
 const TONE_STYLES = {
-  danger: { row: 'bg-red-50 border-red-100', icon: 'bg-red-500', title: 'text-red-700', button: 'bg-white text-red-600 border-red-200' },
-  warning: { row: 'bg-amber-50 border-amber-100', icon: 'bg-amber-500', title: 'text-amber-700', button: 'bg-white text-amber-700 border-amber-200' },
+  danger: { row: 'bg-red-50 border-red-100', icon: 'text-red-600', title: 'text-red-700' },
+  warning: { row: 'bg-amber-50 border-amber-100', icon: 'text-amber-600', title: 'text-amber-800' },
 };
 
 function buildAlerts(alerts: DashboardAlerts, periodLabel: string): AlertItem[] {
@@ -34,10 +37,10 @@ function buildAlerts(alerts: DashboardAlerts, periodLabel: string): AlertItem[] 
     items.push({
       key: 'failed-messages',
       tone: 'danger',
-      icon: <AlertTriangle className="w-4 h-4" />,
+      icon: <AlertTriangle className={ICON_CLASS} strokeWidth={ICON_STROKE} />,
       title: `${formatNumber(alerts.failedMessages)} pesan gagal terkirim`,
       detail: `Periode ${periodLabel}`,
-      actionLabel: 'Lihat Inbox',
+      actionLabel: 'Lihat inbox',
       tab: 'conversations',
     });
   }
@@ -49,7 +52,7 @@ function buildAlerts(alerts: DashboardAlerts, periodLabel: string): AlertItem[] 
     items.push({
       key: 'templates',
       tone: 'warning',
-      icon: <FileWarning className="w-4 h-4" />,
+      icon: <FileWarning className={ICON_CLASS} strokeWidth={ICON_STROKE} />,
       title: `${formatNumber(alerts.problemTemplateCount)} template WhatsApp bermasalah`,
       detail: more > 0 ? `${names}, +${more} lainnya` : names,
       actionLabel: 'Periksa',
@@ -60,10 +63,10 @@ function buildAlerts(alerts: DashboardAlerts, periodLabel: string): AlertItem[] 
     items.push({
       key: 'broadcasts',
       tone: 'danger',
-      icon: <Megaphone className="w-4 h-4" />,
+      icon: <Megaphone className={ICON_CLASS} strokeWidth={ICON_STROKE} />,
       title: `${formatNumber(alerts.failedBroadcasts)} broadcast dengan pengiriman gagal`,
       detail: `${formatNumber(alerts.failedBroadcastRecipients)} penerima gagal · ${periodLabel}`,
-      actionLabel: 'Lihat Detail',
+      actionLabel: 'Lihat detail',
       tab: 'broadcast',
     });
   }
@@ -80,30 +83,28 @@ export default function ChannelAlerts({ alerts, periodLabel, onNavigate }: Chann
   const items = buildAlerts(alerts, periodLabel);
 
   return (
-    <DashboardCard title="Peringatan Saluran & Integrasi">
+    <DashboardCard title="Peringatan saluran dan integrasi">
       {items.length === 0 ? (
-        <div className="flex items-center gap-3 p-3 rounded-xl border bg-emerald-50 border-emerald-100">
-          <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
-          <p className="text-sm font-medium text-emerald-700">Semua saluran berjalan normal</p>
-        </div>
+        <p className="flex items-center gap-2 text-sm text-ink-2">
+          <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" strokeWidth={ICON_STROKE} />
+          Semua saluran berjalan normal
+        </p>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="space-y-2">
           {items.map((item) => {
             const tone = TONE_STYLES[item.tone];
             return (
-              <li key={item.key} className={`flex items-center gap-3 p-3 rounded-xl border ${tone.row}`}>
-                <span className={`w-8 h-8 rounded-full text-white flex items-center justify-center shrink-0 ${tone.icon}`}>
-                  {item.icon}
-                </span>
+              <li key={item.key} className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border ${tone.row}`}>
+                <span className={`shrink-0 ${tone.icon}`}>{item.icon}</span>
                 <div className="min-w-0 flex-1">
-                  <p className={`text-sm font-semibold ${tone.title}`}>{item.title}</p>
-                  <p className="text-xs text-gray-500 truncate" title={item.detail}>{item.detail}</p>
+                  <p className={`text-sm font-medium ${tone.title}`}>{item.title}</p>
+                  <p className="text-xs text-ink-2 truncate" title={item.detail}>{item.detail}</p>
                 </div>
                 {onNavigate && (
                   <button
                     type="button"
                     onClick={() => onNavigate(item.tab)}
-                    className={`text-xs font-semibold px-3 py-1.5 rounded-lg border whitespace-nowrap hover:opacity-80 ${tone.button}`}
+                    className="h-8 text-xs font-medium px-3 rounded-lg border border-line bg-white text-ink whitespace-nowrap hover:bg-surface-raised transition-colors duration-150 ease-out"
                   >
                     {item.actionLabel}
                   </button>

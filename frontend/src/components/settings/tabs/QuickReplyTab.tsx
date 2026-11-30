@@ -1,8 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, X, Pencil, MessageSquareText } from 'lucide-react';
+import { Plus, X, Pencil, MessageSquareText, Trash2 } from 'lucide-react';
 import type { QuickReply } from '@/types';
 import { quickReplyApi } from '@/lib/api';
 import ConfirmDialog from '../../chat/ConfirmDialog';
+import Switch from '../Switch';
+import {
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  CARD,
+  CARD_TITLE,
+  ICON,
+  ICON_BUTTON,
+  ICON_BUTTON_DANGER,
+  ICON_STROKE,
+  INPUT,
+  LABEL,
+  NOTICE_ERROR,
+  SECTION_DESCRIPTION,
+  SECTION_TITLE,
+  TEXTAREA,
+} from '../formStyles';
 
 interface QuickReplyFormState {
   id: string | null;
@@ -32,7 +49,7 @@ export default function QuickReplyTab() {
       const response = await quickReplyApi.getQuickReplies();
       setQuickReplies(response.quickReplies);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load quick replies');
+      setError(err instanceof Error ? err.message : 'Gagal memuat balasan cepat');
     } finally {
       setLoading(false);
     }
@@ -64,7 +81,7 @@ export default function QuickReplyTab() {
       setForm(EMPTY_FORM);
       setIsEditing(false);
     } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Failed to save quick reply'));
+      setError(getErrorMessage(err, 'Gagal menyimpan balasan cepat'));
     } finally {
       setLoading(false);
     }
@@ -76,7 +93,7 @@ export default function QuickReplyTab() {
       const response = await quickReplyApi.updateQuickReply(quickReply.id, { isActive: !quickReply.isActive });
       setQuickReplies(prev => prev.map(qr => qr.id === quickReply.id ? response.quickReply : qr));
     } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Failed to update status'));
+      setError(getErrorMessage(err, 'Gagal memperbarui status'));
     }
   };
 
@@ -87,7 +104,7 @@ export default function QuickReplyTab() {
       await quickReplyApi.deleteQuickReply(id);
       setQuickReplies(prev => prev.filter(qr => qr.id !== id));
     } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Failed to delete quick reply'));
+      setError(getErrorMessage(err, 'Gagal menghapus balasan cepat'));
     } finally {
       setLoading(false);
       setQuickReplyToDelete(null);
@@ -105,142 +122,124 @@ export default function QuickReplyTab() {
   };
 
   return (
-    <div className="max-w-3xl">
-      <div className="flex items-center justify-between mb-6">
+    <div className="max-w-3xl space-y-6">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-saas-text-primary">Quick Reply</h2>
-          <p className="text-gray-600 mt-1">Create quick replies you can select instantly when replying to a conversation</p>
+          <h2 className={SECTION_TITLE}>Balasan cepat</h2>
+          <p className={SECTION_DESCRIPTION}>Pesan siap pakai yang bisa dipilih saat membalas percakapan</p>
         </div>
         {!isEditing && (
-          <button
-            onClick={() => { setForm(EMPTY_FORM); setIsEditing(true); }}
-            className="bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white px-5 py-2.5 rounded-xl font-semibold hover:scale-105 transition-all duration-200 shadow-soft-sm flex items-center gap-2"
-          >
-            <Plus className="w-5 h-5" />
-            Add Quick Reply
+          <button type="button" onClick={() => { setForm(EMPTY_FORM); setIsEditing(true); }} className={BUTTON_PRIMARY}>
+            <Plus className={ICON} strokeWidth={ICON_STROKE} />
+            Tambah balasan
           </button>
         )}
       </div>
 
       {error && (
-        <div className="bg-red-50 border-2 border-red-200 rounded-xl p-4 mb-4 flex items-center gap-3">
-          <X className="w-5 h-5 text-red-500 flex-shrink-0" />
-          <p className="text-red-800 font-semibold">{error}</p>
-          <button onClick={() => setError(null)} className="ml-auto text-red-500">
-            <X className="w-4 h-4" />
+        <div className={NOTICE_ERROR}>
+          <span className="flex-1">{error}</span>
+          <button type="button" onClick={() => setError(null)} className={ICON_BUTTON} aria-label="Tutup">
+            <X className={ICON} strokeWidth={ICON_STROKE} />
           </button>
         </div>
       )}
 
       {isEditing && (
-        <div className="bg-white border-2 border-saas-primary-blue rounded-2xl p-6 mb-6 shadow-soft">
-          <h3 className="text-lg font-bold text-saas-text-primary mb-4">{form.id ? 'Edit Quick Reply' : 'New Quick Reply'}</h3>
+        <section className={CARD}>
+          <h3 className={`${CARD_TITLE} mb-4`}>{form.id ? 'Ubah balasan cepat' : 'Balasan cepat baru'}</h3>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Title</label>
+              <label htmlFor="quick-reply-title" className={LABEL}>Judul</label>
               <input
+                id="quick-reply-title"
                 type="text"
                 value={form.title}
                 onChange={(e) => setForm(p => ({ ...p, title: e.target.value }))}
-                placeholder="e.g., Opening Greeting, Bank Account Info"
-                className="w-full px-4 py-3 border-2 border-saas-border rounded-xl focus:border-saas-primary-blue focus:outline-none transition-all duration-200 font-medium"
+                placeholder="Salam pembuka, Info rekening"
+                className={INPUT}
                 autoFocus
               />
-              <p className="text-xs text-gray-500 mt-1">This is what will be shown on the Quick Reply selection button</p>
+              <p className="text-xs text-ink-3 mt-1.5">Tampil di tombol pilihan balasan cepat</p>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Text</label>
+              <label htmlFor="quick-reply-text" className={LABEL}>Isi pesan</label>
               <textarea
+                id="quick-reply-text"
                 value={form.text}
                 onChange={(e) => setForm(p => ({ ...p, text: e.target.value }))}
-                placeholder="The message that will be inserted into the chat box"
+                placeholder="Pesan yang dimasukkan ke kolom chat"
                 rows={4}
-                className="w-full px-4 py-3 border-2 border-saas-border rounded-xl focus:border-saas-primary-blue focus:outline-none transition-all duration-200 font-medium resize-none"
+                className={TEXTAREA}
               />
             </div>
-            <label className="flex items-center gap-2.5 cursor-pointer w-fit">
-              <input
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) => setForm(p => ({ ...p, isActive: e.target.checked }))}
-                className="w-4 h-4 accent-saas-primary-blue"
-              />
-              <span className="text-sm font-semibold text-gray-700">Active</span>
-            </label>
-            <div className="flex gap-3 pt-2">
+            <Switch
+              checked={form.isActive}
+              onChange={(isActive) => setForm(p => ({ ...p, isActive }))}
+              label="Aktif"
+              isLabelVisible
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={cancelEdit} className={BUTTON_SECONDARY}>Batal</button>
               <button
+                type="button"
                 onClick={() => void handleSave()}
                 disabled={!form.title.trim() || !form.text.trim() || loading}
-                className="flex-1 bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white px-5 py-3 rounded-xl font-semibold hover:scale-102 transition-all duration-200 shadow-soft-sm disabled:opacity-50 disabled:hover:scale-100"
+                className={BUTTON_PRIMARY}
               >
-                {loading ? 'Saving...' : form.id ? 'Save Changes' : 'Create Quick Reply'}
-              </button>
-              <button
-                onClick={cancelEdit}
-                className="px-5 py-3 border-2 border-saas-border rounded-xl font-semibold text-gray-700 hover:bg-gray-50 transition-all duration-200"
-              >
-                Cancel
+                {loading ? 'Menyimpan…' : form.id ? 'Simpan perubahan' : 'Buat balasan'}
               </button>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="space-y-3">
-        {quickReplies.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-2xl border-2 border-dashed border-saas-border">
-            <MessageSquareText className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-            <p className="text-gray-600 font-medium">No quick replies yet</p>
-            <p className="text-gray-500 text-sm mt-1">Create your first quick reply to speed up your responses</p>
-          </div>
-        ) : (
-          quickReplies.map((quickReply) => (
-            <div
-              key={quickReply.id}
-              className="bg-white rounded-2xl p-4 flex items-start justify-between gap-4 hover:shadow-soft transition-all duration-200 border border-saas-border"
-            >
-              <div className="flex items-start gap-4 min-w-0">
-                <div className="w-12 h-12 rounded-xl bg-saas-bg flex items-center justify-center shadow-soft-sm shrink-0">
-                  <MessageSquareText className="w-6 h-6 text-saas-primary-blue" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-bold text-lg text-saas-text-primary">{quickReply.title}</h3>
-                  <p className="text-sm text-gray-500 line-clamp-2">{quickReply.text}</p>
-                </div>
+      {quickReplies.length === 0 ? (
+        <div className="text-center py-12 bg-white rounded-xl border border-dashed border-line">
+          <MessageSquareText className="w-6 h-6 text-ink-3 mx-auto mb-3" strokeWidth={ICON_STROKE} />
+          <p className="text-sm font-medium text-ink">Belum ada balasan cepat</p>
+          <p className="text-sm text-ink-3 mt-1">Buat balasan cepat pertama untuk membalas lebih cepat</p>
+        </div>
+      ) : (
+        <ul className="bg-white rounded-xl border border-line divide-y divide-line">
+          {quickReplies.map((quickReply) => (
+            <li key={quickReply.id} className="flex items-start gap-4 px-4 py-3">
+              <div className="flex-1 min-w-0">
+                <p className={`text-sm font-medium truncate ${quickReply.isActive ? 'text-ink' : 'text-ink-3'}`}>{quickReply.title}</p>
+                <p className="text-sm text-ink-3 line-clamp-2 mt-0.5">{quickReply.text}</p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={() => void handleToggleActive(quickReply)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 ${
-                    quickReply.isActive ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                  }`}
-                >
-                  {quickReply.isActive ? 'Active' : 'Inactive'}
+              <div className="flex items-center gap-1 flex-shrink-0">
+                <div className="pr-2" title={quickReply.isActive ? 'Aktif' : 'Nonaktif'}>
+                  <Switch
+                    checked={quickReply.isActive}
+                    onChange={() => void handleToggleActive(quickReply)}
+                    label={`Aktifkan ${quickReply.title}`}
+                  />
+                </div>
+                <button type="button" onClick={() => startEdit(quickReply)} className={ICON_BUTTON} aria-label="Ubah balasan cepat" title="Ubah">
+                  <Pencil className={ICON} strokeWidth={ICON_STROKE} />
                 </button>
                 <button
-                  onClick={() => startEdit(quickReply)}
-                  className="p-2 hover:bg-blue-50 rounded-xl transition-all duration-200 text-saas-primary-blue"
-                >
-                  <Pencil className="w-4 h-4" />
-                </button>
-                <button
+                  type="button"
                   onClick={() => setQuickReplyToDelete(quickReply)}
-                  className="p-2 hover:bg-red-50 rounded-xl transition-all duration-200 text-red-500 hover:text-red-600"
+                  className={ICON_BUTTON_DANGER}
+                  aria-label="Hapus balasan cepat"
+                  title="Hapus"
                 >
-                  <X className="w-5 h-5" />
+                  <Trash2 className={ICON} strokeWidth={ICON_STROKE} />
                 </button>
               </div>
-            </div>
-          ))
-        )}
-      </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <ConfirmDialog
         isOpen={quickReplyToDelete !== null}
-        title="Delete Quick Reply"
-        message={`Are you sure you want to delete the quick reply "${quickReplyToDelete?.title}"? This action cannot be undone.`}
-        confirmText="Delete"
-        cancelText="Cancel"
+        title="Hapus balasan cepat"
+        message={`Hapus balasan cepat "${quickReplyToDelete?.title}"? Tindakan ini tidak bisa dibatalkan.`}
+        confirmText="Hapus"
+        cancelText="Batal"
         onConfirm={() => quickReplyToDelete && void handleDelete(quickReplyToDelete.id)}
         onCancel={() => setQuickReplyToDelete(null)}
       />

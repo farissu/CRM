@@ -4,6 +4,21 @@ import type { QuickReply, Message } from '@/types';
 import { quickReplyApi } from '@/lib/api';
 import { EMOJI_PICKER_GROUPS } from '@/lib/emojiData';
 
+const TEXTAREA_MIN_HEIGHT = 40;
+const TEXTAREA_MAX_HEIGHT = 120;
+const ICON_STROKE = 1.5;
+const TOOL_BUTTON =
+  'w-10 h-10 flex items-center justify-center rounded-lg text-ink-3 hover:bg-surface-raised hover:text-ink transition-colors duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0';
+const POPOVER = 'absolute z-20 bottom-full left-0 mb-2 w-72 max-h-72 overflow-y-auto bg-white border border-line rounded-xl shadow-float';
+
+const MEDIA_LABELS: Record<string, string> = {
+  IMAGE: 'Foto',
+  VIDEO: 'Video',
+  DOCUMENT: 'Dokumen',
+  AUDIO: 'Audio',
+  STICKER: 'Stiker',
+};
+
 interface MessageInputProps {
   onSendMessage: (text: string, file?: File, quotedMessageId?: string) => void;
   onTypingStart: () => void;
@@ -45,7 +60,7 @@ export default function MessageInput({
     const textarea = textareaRef.current;
     if (!textarea) return;
     textarea.style.height = 'auto';
-    textarea.style.height = `${Math.min(textarea.scrollHeight, 96)}px`;
+    textarea.style.height = `${Math.min(textarea.scrollHeight, TEXTAREA_MAX_HEIGHT)}px`;
   }, [message]);
 
   const handleSelectQuickReply = (quickReply: QuickReply) => {
@@ -99,7 +114,7 @@ export default function MessageInput({
 
       // Reset textarea height to minimum
       if (textareaRef.current) {
-        textareaRef.current.style.height = '48px';
+        textareaRef.current.style.height = `${TEXTAREA_MIN_HEIGHT}px`;
       }
 
       // Stop typing indicator
@@ -141,10 +156,11 @@ export default function MessageInput({
   };
 
   const getFileIcon = (file: File) => {
-    if (file.type.startsWith('image/')) return <Image className="w-5 h-5" />;
-    if (file.type.startsWith('video/')) return <Video className="w-5 h-5" />;
-    if (file.type.startsWith('audio/')) return <Music className="w-5 h-5" />;
-    return <FileText className="w-5 h-5" />;
+    const props = { className: 'w-5 h-5', strokeWidth: ICON_STROKE };
+    if (file.type.startsWith('image/')) return <Image {...props} />;
+    if (file.type.startsWith('video/')) return <Video {...props} />;
+    if (file.type.startsWith('audio/')) return <Music {...props} />;
+    return <FileText {...props} />;
   };
 
   const handleKeyPress = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -167,61 +183,67 @@ export default function MessageInput({
   }, [replyingTo]);
 
   return (
-    <div className="bg-white border-t border-saas-border px-6 py-4">
+    <div className="bg-white border-t border-line px-3 md:px-6 py-3 flex-shrink-0">
       {/* Reply banner */}
       {replyingTo && (
-        <div className="mb-3 flex items-center gap-3 rounded-xl border border-saas-border bg-gray-50 px-4 py-2.5">
-          <Reply className="w-4 h-4 text-saas-primary-blue shrink-0" />
+        <div className="mb-2 flex items-center gap-3 rounded-lg border-l-2 border-accent bg-surface-raised pl-3 pr-1 py-1">
+          <Reply className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={ICON_STROKE} />
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-saas-primary-blue">
-              Replying to {replyingTo.direction === 'OUTBOUND' ? (replyingTo.sender?.name || 'You') : 'Customer'}
+            <p className="text-xs font-medium text-accent-strong">
+              Membalas {replyingTo.direction === 'OUTBOUND' ? (replyingTo.sender?.name || 'Anda') : 'pelanggan'}
             </p>
-            <p className="text-xs text-gray-600 truncate">
-              {replyingTo.text || replyingTo.caption || `📎 ${replyingTo.messageType.toLowerCase()}`}
+            <p className="text-xs text-ink-2 truncate inline-flex items-center gap-1 max-w-full">
+              {replyingTo.text || replyingTo.caption || (
+                <>
+                  <Paperclip className="w-3.5 h-3.5 text-ink-3 shrink-0" strokeWidth={ICON_STROKE} />
+                  {MEDIA_LABELS[replyingTo.messageType] ?? replyingTo.messageType.toLowerCase()}
+                </>
+              )}
             </p>
           </div>
           <button
             onClick={onCancelReply}
-            className="p-1 hover:bg-gray-200 rounded-lg transition-colors shrink-0"
-            aria-label="Cancel reply"
+            className="w-8 h-8 flex items-center justify-center hover:bg-white rounded-md transition-colors duration-150 shrink-0"
+            aria-label="Batal membalas"
           >
-            <X className="w-4 h-4 text-gray-600" />
+            <X className="w-4 h-4 text-ink-2" strokeWidth={ICON_STROKE} />
           </button>
         </div>
       )}
 
       {/* File Preview */}
       {selectedFile && (
-        <div className="mb-3 p-3 bg-gray-50 rounded-xl border border-gray-200">
-          <div className="flex items-start gap-3">
+        <div className="mb-2 p-2 bg-surface-raised rounded-xl border border-line">
+          <div className="flex items-center gap-3">
             {filePreview ? (
-              <img 
-                src={filePreview} 
-                alt="Preview" 
-                className="w-16 h-16 object-cover rounded-lg"
+              <img
+                src={filePreview}
+                alt="Pratinjau"
+                className="w-12 h-12 object-cover rounded-lg"
               />
             ) : (
-              <div className="w-16 h-16 bg-blue-100 rounded-lg flex items-center justify-center text-blue-600">
+              <div className="w-12 h-12 bg-white border border-line rounded-lg flex items-center justify-center text-ink-2">
                 {getFileIcon(selectedFile)}
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-gray-900 truncate">{selectedFile.name}</p>
-              <p className="text-xs text-gray-500">
+              <p className="text-sm font-medium text-ink truncate">{selectedFile.name}</p>
+              <p className="font-mono text-[11px] text-ink-3 tnum">
                 {(selectedFile.size / 1024).toFixed(1)} KB
               </p>
             </div>
             <button
               onClick={handleRemoveFile}
-              className="p-1 hover:bg-gray-200 rounded-lg transition-colors"
+              className="w-8 h-8 flex items-center justify-center hover:bg-white rounded-md transition-colors duration-150"
+              aria-label="Hapus lampiran"
             >
-              <X className="w-4 h-4 text-gray-600" />
+              <X className="w-4 h-4 text-ink-2" strokeWidth={ICON_STROKE} />
             </button>
           </div>
         </div>
       )}
 
-      <div className="flex items-end gap-3">
+      <div className="flex items-end gap-1">
         {/* Attach Button */}
         <input
           ref={fileInputRef}
@@ -233,36 +255,38 @@ export default function MessageInput({
         <button
           onClick={() => fileInputRef.current?.click()}
           disabled={disabled}
-          className="bg-gray-100 text-gray-700 p-4 rounded-2xl hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:scale-105 disabled:hover:scale-100"
-          aria-label="Attach file"
+          className={TOOL_BUTTON}
+          aria-label="Lampirkan file"
+          title="Lampirkan"
         >
-          <Paperclip className="w-5 h-5" />
+          <Paperclip className="w-5 h-5" strokeWidth={ICON_STROKE} />
         </button>
 
         <div className="relative">
           <button
             onClick={() => setShowEmojiPicker(v => !v)}
             disabled={disabled}
-            className="bg-gray-100 text-gray-700 p-4 rounded-2xl hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:scale-105 disabled:hover:scale-100"
-            aria-label="Insert emoji"
+            className={TOOL_BUTTON}
+            aria-label="Sisipkan emoji"
+            title="Emoji"
           >
-            <Smile className="w-5 h-5" />
+            <Smile className="w-5 h-5" strokeWidth={ICON_STROKE} />
           </button>
 
           {showEmojiPicker && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setShowEmojiPicker(false)} />
-              <div className="absolute z-20 bottom-full left-0 mb-2 w-72 max-h-72 overflow-y-auto bg-white border border-saas-border rounded-2xl shadow-soft p-3">
+              <div className={`${POPOVER} p-2`}>
                 {EMOJI_PICKER_GROUPS.map(group => (
                   <div key={group.label} className="mb-2 last:mb-0">
-                    <p className="text-xs font-semibold text-gray-400 mb-1">{group.label}</p>
+                    <p className="text-xs text-ink-3 px-1 mb-1">{group.label}</p>
                     <div className="grid grid-cols-8 gap-1">
                       {group.emojis.map(emoji => (
                         <button
                           key={emoji}
                           type="button"
                           onClick={() => handleInsertEmoji(emoji)}
-                          className="text-xl hover:bg-gray-100 rounded-lg p-1 transition-colors"
+                          className="h-8 text-xl hover:bg-surface-raised rounded-md transition-colors duration-150"
                         >
                           {emoji}
                         </button>
@@ -279,28 +303,29 @@ export default function MessageInput({
           <button
             onClick={() => setShowQuickReplyPicker(v => !v)}
             disabled={disabled}
-            className="bg-gray-100 text-gray-700 p-4 rounded-2xl hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:scale-105 disabled:hover:scale-100"
-            aria-label="Quick reply"
+            className={TOOL_BUTTON}
+            aria-label="Balasan cepat"
+            title="Balasan cepat"
           >
-            <MessageSquareText className="w-5 h-5" />
+            <MessageSquareText className="w-5 h-5" strokeWidth={ICON_STROKE} />
           </button>
 
           {showQuickReplyPicker && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setShowQuickReplyPicker(false)} />
-              <div className="absolute z-20 bottom-full left-0 mb-2 w-72 max-h-72 overflow-y-auto bg-white border border-saas-border rounded-2xl shadow-soft py-2">
+              <div className={`${POPOVER} p-1`}>
                 {quickReplies.length === 0 ? (
-                  <p className="px-4 py-3 text-sm text-gray-400">Belum ada quick reply aktif</p>
+                  <p className="px-3 py-2 text-sm text-ink-3">Belum ada balasan cepat yang aktif</p>
                 ) : (
                   quickReplies.map(quickReply => (
                     <button
                       key={quickReply.id}
                       type="button"
                       onClick={() => handleSelectQuickReply(quickReply)}
-                      className="w-full text-left px-4 py-2.5 hover:bg-gray-50 transition-colors"
+                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-surface-raised transition-colors duration-150"
                     >
-                      <p className="text-sm font-semibold text-gray-800">{quickReply.title}</p>
-                      <p className="text-xs text-gray-500 truncate">{quickReply.text}</p>
+                      <p className="text-sm font-medium text-ink">{quickReply.title}</p>
+                      <p className="text-xs text-ink-3 truncate">{quickReply.text}</p>
                     </button>
                   ))
                 )}
@@ -314,19 +339,19 @@ export default function MessageInput({
           value={message}
           onChange={handleMessageChange}
           onKeyPress={handleKeyPress}
-          placeholder={selectedFile ? "Add a caption..." : "Type a message..."}
+          placeholder={selectedFile ? 'Tambahkan keterangan' : 'Tulis pesan'}
           disabled={disabled}
           rows={1}
-          className="flex-1 resize-none bg-saas-bg border-2 border-saas-border rounded-2xl px-5 py-3.5 focus:outline-none focus:border-saas-primary-blue text-sm disabled:bg-gray-100 disabled:cursor-not-allowed transition-all duration-200 font-medium placeholder:text-gray-400"
-          style={{ minHeight: '48px', maxHeight: '96px' }}
+          className="flex-1 min-w-0 ml-1 resize-none bg-surface-raised border border-transparent rounded-xl px-3 py-[9px] text-sm leading-5 text-ink placeholder:text-ink-3 focus:outline-none focus:bg-white focus:border-accent/40 disabled:cursor-not-allowed disabled:opacity-60 transition-colors duration-150 ease-out"
+          style={{ minHeight: `${TEXTAREA_MIN_HEIGHT}px`, maxHeight: `${TEXTAREA_MAX_HEIGHT}px` }}
         />
         <button
           onClick={handleSend}
           disabled={(!message.trim() && !selectedFile) || disabled}
-          className="bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white p-4 rounded-2xl hover:shadow-soft disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:scale-105 disabled:hover:scale-100 shadow-soft-sm"
-          aria-label="Send message"
+          className="w-10 h-10 ml-1 flex items-center justify-center rounded-xl bg-accent-strong bg-grad-button text-white hover:bg-saas-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150 ease-out flex-shrink-0"
+          aria-label="Kirim pesan"
         >
-          <Send className="w-5 h-5" />
+          <Send className="w-4 h-4" strokeWidth={ICON_STROKE} />
         </button>
       </div>
     </div>

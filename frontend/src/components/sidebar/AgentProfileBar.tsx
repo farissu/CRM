@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { agentApi } from '@/lib/api';
 import { socketClient } from '@/lib/socket';
-import { getRoleBadgeColor, getRoleLabel } from '../settings/settingsUtils';
+import clsx from 'clsx';
+import Avatar from '@/components/ui/Avatar';
+import RoleBadge from '@/components/ui/RoleBadge';
 import type { Agent, AgentStatus, AgentStatusSummary } from '@/types';
 
 interface AgentProfileBarProps {
@@ -37,43 +39,47 @@ export default function AgentProfileBar({ agent }: AgentProfileBarProps) {
     }
   };
 
+  const isActive = status === 'ACTIVE';
+
   return (
-    <div className="bg-white border-b border-saas-border px-4 py-3 flex items-center gap-3">
+    <div className="bg-white border-b border-line px-4 py-3 flex items-center gap-3">
       <div className="relative flex-shrink-0">
-        <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-saas-secondary-blue to-saas-accent-blue flex items-center justify-center shadow-soft-sm">
-          <span className="text-white font-bold">{agent.name.charAt(0).toUpperCase()}</span>
-        </div>
+        <Avatar name={agent.name} size="sm" />
         <span
-          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
-            status === 'ACTIVE' ? 'bg-green-500' : 'bg-gray-400'
-          }`}
+          className={clsx(
+            'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white',
+            isActive ? 'bg-green-600' : 'bg-gray-400'
+          )}
+          aria-hidden
         />
       </div>
 
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <p className="font-bold text-sm text-saas-text-primary truncate">{agent.name}</p>
-          <span className={`${getRoleBadgeColor(agent.role)} text-white px-2 py-0.5 rounded-md text-[10px] font-bold flex-shrink-0`}>
-            {getRoleLabel(agent.role)}
-          </span>
+        <div className="flex items-center gap-2 min-w-0">
+          <p className="font-medium text-sm text-ink truncate">{agent.name}</p>
+          <RoleBadge role={agent.role} />
         </div>
-        <p className="text-xs text-gray-500">{status === 'ACTIVE' ? 'Active' : 'Offline'}</p>
+        <p className="text-xs text-ink-3 leading-4">{isActive ? 'Aktif' : 'Offline'}</p>
       </div>
 
       <button
+        type="button"
         onClick={() => void handleToggle()}
         disabled={toggling}
         role="switch"
-        aria-checked={status === 'ACTIVE'}
-        title={status === 'ACTIVE' ? 'Set Offline' : 'Set Active'}
-        className={`relative w-11 h-6 rounded-full transition-colors duration-200 flex-shrink-0 disabled:opacity-50 ${
-          status === 'ACTIVE' ? 'bg-green-500' : 'bg-gray-300'
-        }`}
+        aria-checked={isActive}
+        aria-label={isActive ? 'Ubah ke offline' : 'Ubah ke aktif'}
+        title={isActive ? 'Ubah ke offline' : 'Ubah ke aktif'}
+        className={clsx(
+          'relative w-9 h-5 rounded-full transition-colors duration-150 ease-out flex-shrink-0 disabled:opacity-50',
+          isActive ? 'bg-green-600' : 'bg-gray-300'
+        )}
       >
         <span
-          className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-soft-sm transition-transform duration-200 ${
-            status === 'ACTIVE' ? 'translate-x-5' : 'translate-x-0'
-          }`}
+          className={clsx(
+            'absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-soft-sm transition-transform duration-150 ease-out',
+            isActive ? 'translate-x-4' : 'translate-x-0'
+          )}
         />
       </button>
     </div>

@@ -15,6 +15,39 @@ interface MainNavigationProps {
   hideMobileNav?: boolean;
 }
 
+interface NavEntry {
+  tab: Tab;
+  label: string;
+  shortLabel: string;
+  icon: React.ReactNode;
+  isAdminOnly?: boolean;
+}
+
+const ICON_CLASS = 'w-5 h-5';
+const ICON_STROKE = 1.5;
+
+const NAV_ENTRIES: NavEntry[] = [
+  // shortLabel must fit a 1/7 slot of a 360px phone (≈ 50px at 11px Inter 500).
+  { tab: 'conversations', label: 'WhatsApp', shortLabel: 'WA', icon: <WhatsAppIcon className={ICON_CLASS} /> },
+  { tab: 'instagram', label: 'Instagram', shortLabel: 'IG', icon: <Instagram className={ICON_CLASS} strokeWidth={ICON_STROKE} /> },
+  { tab: 'broadcast', label: 'Broadcast', shortLabel: 'Broadcast', icon: <Radio className={ICON_CLASS} strokeWidth={ICON_STROKE} /> },
+  {
+    tab: 'dashboard',
+    label: 'Dashboard',
+    shortLabel: 'Dasbor',
+    icon: <LayoutDashboard className={ICON_CLASS} strokeWidth={ICON_STROKE} />,
+    isAdminOnly: true,
+  },
+  {
+    tab: 'team-status',
+    label: 'Dashboard agent',
+    shortLabel: 'Agent',
+    icon: <Users className={ICON_CLASS} strokeWidth={ICON_STROKE} />,
+    isAdminOnly: true,
+  },
+  { tab: 'settings', label: 'Pengaturan', shortLabel: 'Setelan', icon: <Settings className={ICON_CLASS} strokeWidth={ICON_STROKE} /> },
+];
+
 export default function MainNavigation({
   activeTab,
   onTabChange,
@@ -25,139 +58,63 @@ export default function MainNavigation({
 }: MainNavigationProps) {
   // AGENT has no access to either dashboard — just the WhatsApp/Instagram inboxes, Broadcast, and Settings.
   const showDashboards = agentRole !== 'AGENT';
+  const entries = NAV_ENTRIES.filter((entry) => showDashboards || !entry.isAdminOnly);
 
   return (
     <>
       {/* Desktop side rail */}
-      <div className="hidden md:flex w-20 bg-saas-sidebar-blue flex-col items-center py-5 gap-3 shadow-soft">
-        {/* Logo/Brand */}
-        <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3 overflow-hidden">
-          <img
-            src="/logo.svg"
-            alt="WAKU Logo"
-            className="w-full h-full object-cover"
-          />
+      <nav
+        aria-label="Navigasi utama"
+        className="hidden md:flex w-16 bg-grad-rail flex-col items-center py-4 gap-1 flex-shrink-0"
+      >
+        <div className="w-10 h-10 mb-4 flex items-center justify-center">
+          <img src="/logo.svg" alt="Waku" className="w-10 h-10" />
         </div>
 
-        {/* Navigation Items */}
-        <NavItem
-          icon={<WhatsAppIcon className="w-6 h-6" />}
-          label="WhatsApp"
-          active={activeTab === 'conversations'}
-          onClick={() => onTabChange('conversations')}
-          badge={0}
-        />
-
-        <NavItem
-          icon={<Instagram className="w-6 h-6" />}
-          label="Instagram"
-          active={activeTab === 'instagram'}
-          onClick={() => onTabChange('instagram')}
-        />
-
-        <NavItem
-          icon={<Radio className="w-6 h-6" />}
-          label="Broadcast"
-          active={activeTab === 'broadcast'}
-          onClick={() => onTabChange('broadcast')}
-        />
-
-        {showDashboards && (
+        {entries.map((entry) => (
           <NavItem
-            icon={<LayoutDashboard className="w-6 h-6" />}
-            label="Dashboard"
-            active={activeTab === 'dashboard'}
-            onClick={() => onTabChange('dashboard')}
+            key={entry.tab}
+            icon={entry.icon}
+            label={entry.label}
+            active={activeTab === entry.tab}
+            onClick={() => onTabChange(entry.tab)}
           />
-        )}
+        ))}
 
-        {showDashboards && (
-          <NavItem
-            icon={<Users className="w-6 h-6" />}
-            label="Agent Dashboard"
-            active={activeTab === 'team-status'}
-            onClick={() => onTabChange('team-status')}
-          />
-        )}
-
-        <NavItem
-          icon={<Settings className="w-6 h-6" />}
-          label="Settings"
-          active={activeTab === 'settings'}
-          onClick={() => onTabChange('settings')}
-        />
-
-        {/* Spacer */}
         <div className="flex-1" />
 
-        {/* Logout at bottom */}
-        <button
-          onClick={onLogout}
-          className="w-12 h-12 rounded-2xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition-all duration-200 group relative hover:scale-105"
-          title="Logout"
-        >
-          <LogOut className="w-5 h-5 text-white" />
-          {/* Tooltip */}
-          <div className="absolute left-full ml-3 px-3 py-2 bg-saas-text-primary text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-soft">
-            Logout {agentName && `(${agentName})`}
-          </div>
-        </button>
-      </div>
-
-      {/* Mobile bottom tab bar */}
-      <div
-        className={clsx(
-          'md:hidden order-last w-full bg-saas-sidebar-blue flex items-stretch justify-around shadow-soft flex-shrink-0',
-          hideMobileNav && 'hidden'
-        )}
-      >
-        <MobileNavItem
-          icon={<WhatsAppIcon className="w-5 h-5" />}
-          label="WhatsApp"
-          active={activeTab === 'conversations'}
-          onClick={() => onTabChange('conversations')}
-        />
-        <MobileNavItem
-          icon={<Instagram className="w-5 h-5" />}
-          label="Instagram"
-          active={activeTab === 'instagram'}
-          onClick={() => onTabChange('instagram')}
-        />
-        <MobileNavItem
-          icon={<Radio className="w-5 h-5" />}
-          label="Broadcast"
-          active={activeTab === 'broadcast'}
-          onClick={() => onTabChange('broadcast')}
-        />
-        {showDashboards && (
-          <MobileNavItem
-            icon={<LayoutDashboard className="w-5 h-5" />}
-            label="Dashboard"
-            active={activeTab === 'dashboard'}
-            onClick={() => onTabChange('dashboard')}
-          />
-        )}
-        {showDashboards && (
-          <MobileNavItem
-            icon={<Users className="w-5 h-5" />}
-            label="Agent"
-            active={activeTab === 'team-status'}
-            onClick={() => onTabChange('team-status')}
-          />
-        )}
-        <MobileNavItem
-          icon={<Settings className="w-5 h-5" />}
-          label="Settings"
-          active={activeTab === 'settings'}
-          onClick={() => onTabChange('settings')}
-        />
-        <MobileNavItem
-          icon={<LogOut className="w-5 h-5" />}
-          label="Logout"
+        <NavItem
+          icon={<LogOut className={ICON_CLASS} strokeWidth={ICON_STROKE} />}
+          label={agentName ? `Keluar (${agentName})` : 'Keluar'}
           active={false}
           onClick={onLogout}
         />
-      </div>
+      </nav>
+
+      {/* Mobile bottom tab bar */}
+      <nav
+        aria-label="Navigasi utama"
+        className={clsx(
+          'md:hidden order-last w-full bg-white border-t border-line flex items-stretch justify-around flex-shrink-0',
+          hideMobileNav && 'hidden'
+        )}
+      >
+        {entries.map((entry) => (
+          <MobileNavItem
+            key={entry.tab}
+            icon={entry.icon}
+            label={entry.shortLabel}
+            active={activeTab === entry.tab}
+            onClick={() => onTabChange(entry.tab)}
+          />
+        ))}
+        <MobileNavItem
+          icon={<LogOut className={ICON_CLASS} strokeWidth={ICON_STROKE} />}
+          label="Keluar"
+          active={false}
+          onClick={onLogout}
+        />
+      </nav>
     </>
   );
 }
@@ -167,30 +124,24 @@ interface NavItemProps {
   label: string;
   active: boolean;
   onClick: () => void;
-  badge?: number;
 }
 
-function NavItem({ icon, label, active, onClick, badge }: NavItemProps) {
+function NavItem({ icon, label, active, onClick }: NavItemProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-200 relative group ${
-        active
-          ? 'bg-saas-accent-blue text-white shadow-soft-sm scale-105'
-          : 'text-white/70 hover:bg-white/10 hover:text-white hover:scale-105'
-      }`}
-      title={label}
+      aria-label={label}
+      aria-current={active ? 'page' : undefined}
+      className={clsx(
+        'w-10 h-10 rounded-lg flex items-center justify-center relative group transition-colors duration-150 ease-out',
+        active ? 'bg-white text-accent-deep' : 'text-white/70 hover:bg-white/10 hover:text-white'
+      )}
     >
       {icon}
-      {badge !== undefined && badge > 0 && (
-        <span className="absolute -top-1 -right-1 bg-gradient-to-br from-red-500 to-red-600 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center shadow-soft-sm tabular-nums">
-          {badge > 99 ? '99+' : badge}
-        </span>
-      )}
-      {/* Tooltip */}
-      <div className="absolute left-full ml-3 px-3 py-2 bg-saas-text-primary text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-soft">
+      <span className="absolute left-full ml-2 px-2 py-1 bg-ink text-white text-xs rounded-md opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap pointer-events-none z-50">
         {label}
-      </div>
+      </span>
     </button>
   );
 }
@@ -205,14 +156,16 @@ interface MobileNavItemProps {
 function MobileNavItem({ icon, label, active, onClick }: MobileNavItemProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-current={active ? 'page' : undefined}
       className={clsx(
-        'flex-1 flex flex-col items-center justify-center gap-0.5 py-2 transition-colors duration-200',
-        active ? 'text-white' : 'text-white/60'
+        'flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 transition-colors duration-150',
+        active ? 'text-accent-strong' : 'text-ink-3'
       )}
     >
       {icon}
-      <span className="text-[10px] font-semibold leading-none">{label}</span>
+      <span className="text-[11px] font-medium leading-none truncate max-w-full px-1">{label}</span>
     </button>
   );
 }

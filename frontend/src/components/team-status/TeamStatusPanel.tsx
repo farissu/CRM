@@ -3,9 +3,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Users, History } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { id as idLocale } from 'date-fns/locale';
 import { agentApi } from '@/lib/api';
 import { socketClient } from '@/lib/socket';
-import { getRoleBadgeColor, getRoleLabel } from '../settings/settingsUtils';
+import PageHeader from '@/components/ui/PageHeader';
+import Avatar from '@/components/ui/Avatar';
+import RoleBadge from '@/components/ui/RoleBadge';
 import StatusHistoryModal from './StatusHistoryModal';
 import AgentOverviewPanel from './AgentOverviewPanel';
 import type { Agent, AgentStatusSummary } from '@/types';
@@ -37,7 +40,8 @@ export default function TeamStatusPanel() {
       const response = await agentApi.getAllAgents();
       setAgents(response.agents as Agent[]);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load agents');
+      console.error('Failed to load agents:', err);
+      setError('Gagal memuat data agent. Silakan coba lagi.');
     } finally {
       setLoading(false);
     }
@@ -53,76 +57,84 @@ export default function TeamStatusPanel() {
   const activeCount = agents.filter((a) => a.status === 'ACTIVE').length;
 
   return (
-    <div className="flex-1 flex flex-col bg-saas-bg overflow-y-auto">
-      <div className="bg-saas-secondary-blue text-white px-8 py-6 shadow-soft">
-        <h1 className="text-3xl font-bold leading-none">Agent Dashboard</h1>
-        <p className="text-sm text-white/80 font-medium mt-1">{activeCount} of {agents.length} agents active</p>
-      </div>
+    <div className="flex-1 min-w-0 flex flex-col bg-surface-page overflow-y-auto overflow-x-hidden">
+      <PageHeader title="Dashboard agent" subtitle={`${activeCount} dari ${agents.length} agent online`} />
 
-      <div className="p-8 space-y-8">
+      <div className="w-full max-w-[1600px] mx-auto p-4 md:p-8 space-y-8">
         <AgentOverviewPanel />
 
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold text-saas-text-primary">Status Live</h2>
+        <section className="space-y-3">
+          <h2 className="text-[15px] leading-6 font-medium text-ink">Status sekarang</h2>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl px-4 py-3 text-sm font-medium">{error}</div>
+            <div className="bg-red-50 border border-red-100 text-red-700 rounded-lg px-4 py-3 text-sm">{error}</div>
           )}
 
-          {loading && <p className="text-gray-500 text-sm">Loading agent data...</p>}
+          {loading && <p className="text-ink-3 text-sm">Memuat data agent</p>}
 
-          <div className="space-y-3">
-            {sortedAgents.map((item) => (
-              <div key={item.id} className="bg-white rounded-2xl p-5 border border-saas-border hover:shadow-soft transition-all duration-200 flex items-center justify-between">
-                <div className="flex items-center gap-4 flex-1 min-w-0">
-                  <div className="relative flex-shrink-0">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-saas-secondary-blue to-saas-accent-blue flex items-center justify-center shadow-soft-sm">
-                      <span className="text-white font-bold text-lg">{item.name.charAt(0).toUpperCase()}</span>
-                    </div>
-                    <span
-                      className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-white ${
-                        item.status === 'ACTIVE' ? 'bg-green-500' : 'bg-gray-400'
-                      }`}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-saas-text-primary truncate">{item.name}</h3>
-                      <span className={`${getRoleBadgeColor(item.role)} text-white px-2.5 py-0.5 rounded-lg text-xs font-bold flex-shrink-0`}>
-                        {getRoleLabel(item.role)}
-                      </span>
-                    </div>
-                    <p className="text-sm text-gray-500">
-                      {item.status === 'ACTIVE' ? 'Active' : 'Offline'}
-                      {item.statusUpdatedAt && (
-                        <> &middot; since {formatDistanceToNow(new Date(item.statusUpdatedAt), { addSuffix: true })}</>
-                      )}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setHistoryAgent({ id: item.id, name: item.name })}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-saas-border text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors flex-shrink-0"
-                >
-                  <History className="w-4 h-4" />
-                  History
-                </button>
-              </div>
-            ))}
-          </div>
+          {sortedAgents.length > 0 && (
+            <ul className="bg-white rounded-xl border border-line divide-y divide-line">
+              {sortedAgents.map((item) => (
+                <AgentStatusRow
+                  key={item.id}
+                  agent={item}
+                  onShowHistory={() => setHistoryAgent({ id: item.id, name: item.name })}
+                />
+              ))}
+            </ul>
+          )}
 
           {!loading && agents.length === 0 && (
-            <div className="text-center py-12 bg-white rounded-2xl border-2 border-dashed border-saas-border">
-              <Users className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-              <p className="text-gray-600 font-medium">No agents yet</p>
+            <div className="text-center py-12 bg-white rounded-xl border border-line">
+              <Users className="w-6 h-6 text-ink-3 mx-auto mb-2" strokeWidth={1.5} />
+              <p className="text-sm text-ink-2">Belum ada agent</p>
             </div>
           )}
-        </div>
+        </section>
       </div>
 
       {historyAgent && (
         <StatusHistoryModal agentId={historyAgent.id} agentName={historyAgent.name} onClose={() => setHistoryAgent(null)} />
       )}
     </div>
+  );
+}
+
+function AgentStatusRow({ agent, onShowHistory }: { agent: Agent; onShowHistory: () => void }) {
+  const isOnline = agent.status === 'ACTIVE';
+  return (
+    <li className="flex items-center justify-between gap-4 px-4 md:px-5 h-16">
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        <div className="relative flex-shrink-0">
+          <Avatar name={agent.name} size="md" />
+          <span
+            className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
+              isOnline ? 'bg-green-600' : 'bg-gray-400'
+            }`}
+            aria-hidden
+          />
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-medium text-ink truncate">{agent.name}</p>
+            <RoleBadge role={agent.role} />
+          </div>
+          <p className="text-xs text-ink-3">
+            {isOnline ? 'Online' : 'Offline'}
+            {agent.statusUpdatedAt && (
+              <> · sejak {formatDistanceToNow(new Date(agent.statusUpdatedAt), { addSuffix: true, locale: idLocale })}</>
+            )}
+          </p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onShowHistory}
+        className="h-8 flex items-center gap-1.5 px-3 rounded-lg border border-line bg-white text-sm text-ink-2 hover:bg-surface-raised hover:text-ink transition-colors duration-150 ease-out flex-shrink-0"
+      >
+        <History className="w-4 h-4" strokeWidth={1.5} />
+        Riwayat
+      </button>
+    </li>
   );
 }

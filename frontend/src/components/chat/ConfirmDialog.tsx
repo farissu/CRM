@@ -23,21 +23,26 @@ export default function ConfirmDialog({
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40" onClick={onCancel} />
-      <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-2xl shadow-soft max-w-sm w-full p-6">
-          <h3 className="text-lg font-bold text-saas-text-primary mb-2">{title}</h3>
-          <p className="text-sm text-gray-600 mb-6">{message}</p>
-          <div className="flex gap-3 justify-end">
+      <div className="fixed inset-0 bg-black/40 z-40" onClick={onCancel} />
+      <div className="fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none">
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="confirm-dialog-title"
+          className="pointer-events-auto bg-white rounded-2xl border border-line shadow-float max-w-sm w-full p-6"
+        >
+          <h3 id="confirm-dialog-title" className="text-base font-medium text-ink mb-2">{title}</h3>
+          <p className="text-sm text-ink-2 mb-6">{message}</p>
+          <div className="flex gap-2 justify-end">
             <button
               onClick={onCancel}
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-all duration-200"
+              className="h-9 px-3 rounded-lg text-sm font-medium text-ink bg-white border border-line hover:bg-surface-raised transition-colors duration-150 ease-out"
             >
               {cancelText}
             </button>
             <button
               onClick={onConfirm}
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue hover:shadow-soft transition-all duration-200"
+              className="h-9 px-3 rounded-lg text-sm font-medium text-white bg-accent-strong bg-grad-button hover:bg-saas-800 transition-colors duration-150 ease-out"
             >
               {confirmText}
             </button>

@@ -1,4 +1,5 @@
 import React from 'react';
+import clsx from 'clsx';
 
 interface TabButtonProps {
   icon: React.ReactNode;
@@ -10,14 +11,15 @@ interface TabButtonProps {
 export default function TabButton({ icon, label, active, onClick }: TabButtonProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-left transition-all duration-200 ${
-        active
-          ? 'bg-saas-secondary-blue text-white shadow-soft-sm scale-102'
-          : 'text-gray-700 hover:bg-gray-100'
-      }`}
+      aria-current={active ? 'page' : undefined}
+      className={clsx(
+        'flex-shrink-0 md:w-full h-9 flex items-center gap-2.5 px-3 rounded-lg text-sm text-left whitespace-nowrap transition-colors duration-150 ease-out',
+        active ? 'bg-accent-soft text-accent-strong font-medium' : 'text-ink-2 hover:bg-surface-raised hover:text-ink'
+      )}
     >
-      {icon}
+      <span className={clsx('flex-shrink-0', active ? 'text-accent-strong' : 'text-ink-3')}>{icon}</span>
       <span>{label}</span>
     </button>
   );

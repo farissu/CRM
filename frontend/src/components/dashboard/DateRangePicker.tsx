@@ -5,6 +5,9 @@ import { CalendarDays, ChevronDown } from 'lucide-react';
 import type { DashboardDateRange } from '@/types';
 import { businessToday, formatRange, matchPreset, RANGE_PRESETS, validateRange } from './dashboardDateRange';
 
+const INPUT_CLASS =
+  'mt-1 w-full h-9 px-2 bg-white border border-line rounded-lg text-sm text-ink tnum focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20';
+
 interface DateRangePickerProps {
   value: DashboardDateRange;
   onChange: (range: DashboardDateRange) => void;
@@ -52,31 +55,34 @@ export default function DateRangePicker({ value, onChange }: DateRangePickerProp
         onClick={() => (isOpen ? setIsOpen(false) : open())}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        className="flex items-center gap-2 text-sm font-semibold bg-white text-saas-text-primary rounded-lg px-3 py-2 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-white/60"
+        className="h-9 flex items-center gap-2 text-sm bg-white border border-line text-ink rounded-lg px-3 hover:bg-surface-raised transition-colors duration-150 ease-out"
       >
-        <CalendarDays className="w-4 h-4 text-gray-500 shrink-0" />
-        <span className="whitespace-nowrap">{formatRange(value)}</span>
-        {activePreset && <span className="hidden sm:inline text-xs font-medium text-gray-400">({activePreset.label})</span>}
-        <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <CalendarDays className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.5} />
+        <span className="whitespace-nowrap tnum">{formatRange(value)}</span>
+        {activePreset && <span className="hidden sm:inline text-xs text-ink-3">{activePreset.label}</span>}
+        <ChevronDown
+          className={`w-4 h-4 text-ink-3 transition-transform duration-150 ease-out ${isOpen ? 'rotate-180' : ''}`}
+          strokeWidth={1.5}
+        />
       </button>
 
       {isOpen && (
         <div
           role="dialog"
           aria-label="Pilih rentang tanggal"
-          className="absolute z-30 mt-2 left-0 sm:left-auto sm:right-0 w-[320px] max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-saas-border shadow-soft-lg p-4 text-saas-text-primary"
+          className="absolute z-30 mt-2 left-0 sm:left-auto sm:right-0 w-[320px] max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-line shadow-float p-4 text-ink"
         >
-          <p className="text-xs font-semibold text-gray-500 mb-2">Pilihan cepat</p>
+          <p className="text-xs font-medium text-ink-3 mb-2">Pilihan cepat</p>
           <div className="grid grid-cols-2 gap-2 mb-4">
             {RANGE_PRESETS.map((preset) => (
               <button
                 key={preset.key}
                 type="button"
                 onClick={() => apply(preset.resolve(today))}
-                className={`text-sm px-3 py-2 rounded-lg border text-left ${
+                className={`h-9 text-sm px-3 rounded-lg border text-left transition-colors duration-150 ease-out ${
                   activePreset?.key === preset.key
-                    ? 'border-blue-500 bg-blue-50 text-blue-700 font-semibold'
-                    : 'border-saas-border hover:bg-saas-bg'
+                    ? 'border-accent/40 bg-accent-soft text-accent-strong font-medium'
+                    : 'border-line text-ink hover:bg-surface-raised'
                 }`}
               >
                 {preset.label}
@@ -84,19 +90,19 @@ export default function DateRangePicker({ value, onChange }: DateRangePickerProp
             ))}
           </div>
 
-          <p className="text-xs font-semibold text-gray-500 mb-2">Rentang khusus</p>
+          <p className="text-xs font-medium text-ink-3 mb-2">Rentang khusus</p>
           <div className="grid grid-cols-2 gap-2">
-            <label className="text-xs text-gray-500">
+            <label className="text-xs text-ink-2">
               Dari
               <input
                 type="date"
                 value={draft.startDate}
                 max={draft.endDate || today}
                 onChange={(e) => setDraft((d) => ({ ...d, startDate: e.target.value }))}
-                className="mt-1 w-full px-2 py-1.5 border border-saas-border rounded-lg text-sm text-saas-text-primary focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className={INPUT_CLASS}
               />
             </label>
-            <label className="text-xs text-gray-500">
+            <label className="text-xs text-ink-2">
               Sampai
               <input
                 type="date"
@@ -104,7 +110,7 @@ export default function DateRangePicker({ value, onChange }: DateRangePickerProp
                 min={draft.startDate}
                 max={today}
                 onChange={(e) => setDraft((d) => ({ ...d, endDate: e.target.value }))}
-                className="mt-1 w-full px-2 py-1.5 border border-saas-border rounded-lg text-sm text-saas-text-primary focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className={INPUT_CLASS}
               />
             </label>
           </div>
@@ -114,7 +120,7 @@ export default function DateRangePicker({ value, onChange }: DateRangePickerProp
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="text-sm font-semibold px-3 py-1.5 rounded-lg text-gray-600 hover:bg-saas-bg"
+              className="h-9 text-sm font-medium px-3 rounded-lg text-ink-2 hover:bg-surface-raised transition-colors duration-150 ease-out"
             >
               Batal
             </button>
@@ -122,7 +128,7 @@ export default function DateRangePicker({ value, onChange }: DateRangePickerProp
               type="button"
               onClick={() => apply(draft)}
               disabled={draftError !== null}
-              className="text-sm font-semibold px-4 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+              className="h-9 text-sm font-medium px-4 rounded-lg bg-accent-strong bg-grad-button text-white hover:bg-saas-800 disabled:opacity-50 transition-colors duration-150 ease-out"
             >
               Terapkan
             </button>

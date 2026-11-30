@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MoreVertical, Tag, Star, ChevronLeft, CheckCircle, UserPlus } from 'lucide-react';
+import { MoreVertical, Tag, Star, ChevronLeft, CheckCircle, UserPlus, ChevronDown, MessageSquare } from 'lucide-react';
 import type { Agent, Conversation, Message } from '@/types';
 import MessageBubble from './MessageBubble';
 import MessageInput from './MessageInput';
@@ -7,36 +7,39 @@ import ManageLabelsModal from './ManageLabelsModal';
 import ConfirmDialog from './ConfirmDialog';
 import SendTemplateModal from './SendTemplateModal';
 import ChannelIcon from '../common/ChannelIcon';
+import Avatar from '../ui/Avatar';
+import WaitingStamp from '../ui/WaitingStamp';
+import { isAwaitingReply } from '@/lib/waiting';
 
 // Helper function to format date for separator
 function formatDateSeparator(date: Date): string {
   const today = new Date();
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
-  
+
   // Reset time to compare dates only
   today.setHours(0, 0, 0, 0);
   yesterday.setHours(0, 0, 0, 0);
   const messageDate = new Date(date);
   messageDate.setHours(0, 0, 0, 0);
-  
+
   if (messageDate.getTime() === today.getTime()) {
-    return 'Today';
+    return 'Hari ini';
   } else if (messageDate.getTime() === yesterday.getTime()) {
-    return 'Yesterday';
+    return 'Kemarin';
   } else {
-    // Format: "Tue, 10 Feb" or with year if different year
+    // Format: "Sel, 10 Feb" or with year if different year
     const options: Intl.DateTimeFormatOptions = {
       weekday: 'short',
       day: 'numeric',
       month: 'short'
     };
-    
+
     if (messageDate.getFullYear() !== today.getFullYear()) {
       options.year = 'numeric';
     }
-    
-    return messageDate.toLocaleDateString('en-US', options);
+
+    return messageDate.toLocaleDateString('id-ID', options);
   }
 }
 
@@ -53,14 +56,18 @@ function isSameDay(date1: Date, date2: Date): boolean {
 function DateSeparator({ date }: { date: string }) {
   return (
     <div className="flex items-center justify-center my-4">
-      <div className="bg-gray-100 rounded-full px-4 py-1.5 shadow-sm">
-        <span className="text-xs font-semibold text-gray-600">{date}</span>
-      </div>
+      <span className="bg-surface-raised border border-line rounded-md px-2 py-0.5 text-xs text-ink-3">{date}</span>
     </div>
   );
 }
 
 const CUSTOMER_SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+const SECONDARY_BUTTON =
+  'h-9 px-3 rounded-lg bg-white border border-line text-ink text-sm font-medium flex items-center gap-2 hover:bg-surface-raised transition-colors duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed';
+const PRIMARY_BUTTON =
+  'h-9 px-3 rounded-lg bg-accent-strong bg-grad-button text-white text-sm font-medium flex items-center gap-2 hover:bg-saas-800 transition-colors duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed';
+const ICON_STROKE = 1.5;
 
 interface ChatPanelProps {
   conversation: Conversation | null;
@@ -200,21 +207,18 @@ export default function ChatPanel({
 
   if (!conversation) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-saas-bg">
-        <div className="text-center">
-          <div className="w-20 h-20 bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-soft">
-            <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-            </svg>
-          </div>
-          <p className="text-gray-700 text-lg font-semibold mb-2">Select a conversation to start chatting</p>
-          <p className="text-gray-500 text-sm">Choose a conversation from the sidebar</p>
+      <div className="flex-1 flex items-center justify-center bg-surface-page">
+        <div className="text-center px-6">
+          <MessageSquare className="w-8 h-8 text-ink-3 mx-auto mb-4" strokeWidth={ICON_STROKE} />
+          <p className="text-ink text-base font-medium mb-1">Pilih percakapan</p>
+          <p className="text-ink-3 text-sm">Percakapan yang dipilih dari daftar akan tampil di sini</p>
         </div>
       </div>
     );
   }
 
   const contactName = conversation.contact.name || conversation.contact.phoneNumber;
+  const showPhone = Boolean(conversation.contact.name);
 
   const lastInboundMessage = [...messages].reverse().find(m => m.direction === 'INBOUND');
   const isWindowExpired = lastInboundMessage
@@ -222,41 +226,42 @@ export default function ChatPanel({
     : messages.length > 0;
 
   return (
-    <div className="flex-1 min-w-0 flex flex-col h-full bg-saas-bg">
+    <div className="relative flex-1 min-w-0 flex flex-col h-full bg-surface-page">
       {/* Header */}
-      <div className="bg-saas-secondary-blue text-white px-3 md:px-6 py-4 flex items-center justify-between shadow-soft">
-        <div className="flex items-center gap-2 md:gap-4 min-w-0">
+      <div className="bg-white border-b border-line px-3 md:px-6 min-h-16 py-3 flex items-center justify-between gap-3 flex-shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
           {onBack && (
             <button
               onClick={onBack}
-              className="md:hidden p-2 -ml-1 hover:bg-white/10 rounded-xl transition-all duration-200 flex-shrink-0"
-              aria-label="Back to conversation list"
+              className="md:hidden w-9 h-9 -ml-1 flex items-center justify-center text-ink-2 hover:bg-surface-raised rounded-lg transition-colors duration-150 flex-shrink-0"
+              aria-label="Kembali ke daftar percakapan"
             >
-              <ChevronLeft className="w-5 h-5" />
+              <ChevronLeft className="w-5 h-5" strokeWidth={ICON_STROKE} />
             </button>
           )}
           <div className="relative flex-shrink-0">
-            <div className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-soft-sm">
-              <span className="text-xl font-bold">
-                {contactName.charAt(0).toUpperCase()}
-              </span>
-            </div>
-            <div className="absolute -bottom-1 -left-1">
-              <ChannelIcon channel={conversation.contact.channel} className="w-5 h-5" />
+            <Avatar name={contactName} size="md" />
+            <div className="absolute -bottom-1 -right-1">
+              <ChannelIcon channel={conversation.contact.channel} className="w-4 h-4" />
             </div>
           </div>
           <div className="flex flex-col justify-center min-w-0">
-            <h2 className="font-bold text-lg leading-tight truncate">{contactName}</h2>
-            <p className="text-sm text-white/80 font-medium leading-tight truncate">{conversation.contact.phoneNumber}</p>
+            <h2 className="text-base font-medium text-ink leading-6 truncate">{contactName}</h2>
+            <div className="flex items-center gap-2 min-w-0">
+              {showPhone && (
+                <p className="font-mono text-xs text-ink-3 leading-4 truncate tnum">{conversation.contact.phoneNumber}</p>
+              )}
+              {isAwaitingReply(conversation) && <WaitingStamp since={conversation.lastMessageAt} />}
+            </div>
             {/* Labels */}
             {conversation.contact.labels && conversation.contact.labels.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-1.5">
+              <div className="flex flex-wrap gap-1 mt-1">
                 {conversation.contact.labels.map((label) => (
                   <span
                     key={label.id}
-                    className="px-2 py-0.5 rounded-lg text-xs font-semibold text-white shadow-soft-sm"
-                    style={{ backgroundColor: label.color }}
+                    className="inline-flex items-center gap-1 h-5 px-1.5 rounded bg-surface-raised border border-line text-[11px] text-ink-2"
                   >
+                    <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: label.color }} />
                     {label.name}
                   </span>
                 ))}
@@ -269,52 +274,52 @@ export default function ChatPanel({
             <button
               onClick={() => void handleAssignToMeClick()}
               disabled={assigning}
-              className="bg-white/20 hover:bg-white/30 backdrop-blur-sm px-2.5 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:scale-105 shadow-soft-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center gap-2"
+              className={SECONDARY_BUTTON}
+              aria-label="Ambil alih"
             >
-              <UserPlus className="w-4 h-4" />
-              <span className="hidden sm:inline">{assigning ? 'Assigning...' : 'Assign to Me'}</span>
+              <UserPlus className="w-4 h-4 text-ink-2" strokeWidth={ICON_STROKE} />
+              <span className="hidden sm:inline">{assigning ? 'Mengambil alih' : 'Ambil alih'}</span>
             </button>
           )}
           {onSendCsat && (
             <button
               onClick={() => setShowCsatConfirm(true)}
               disabled={sendingCsat || isWindowExpired}
-              title={isWindowExpired ? 'Customer service window sudah lewat 24 jam, tidak bisa kirim pesan baru' : undefined}
-              className="bg-white/20 hover:bg-white/30 backdrop-blur-sm px-2.5 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:scale-105 shadow-soft-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center gap-2"
+              title={isWindowExpired ? 'Jendela layanan pelanggan sudah lewat 24 jam, pesan baru tidak bisa dikirim' : undefined}
+              className={SECONDARY_BUTTON}
+              aria-label="Kirim penilaian"
             >
-              <Star className="w-4 h-4" />
-              <span className="hidden sm:inline">{sendingCsat ? 'Mengirim...' : 'Kirim Penilaian'}</span>
+              <Star className="w-4 h-4 text-ink-2" strokeWidth={ICON_STROKE} />
+              <span className="hidden sm:inline">{sendingCsat ? 'Mengirim' : 'Kirim penilaian'}</span>
             </button>
           )}
           {conversation.status === 'OPEN' && onResolveConversation && (
-            <button
-              onClick={onResolveConversation}
-              className="bg-white/20 hover:bg-white/30 backdrop-blur-sm px-2.5 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:scale-105 shadow-soft-sm flex items-center gap-2"
-            >
-              <CheckCircle className="w-4 h-4 sm:hidden" />
-              <span className="hidden sm:inline">Resolve</span>
+            <button onClick={onResolveConversation} className={PRIMARY_BUTTON} aria-label="Selesaikan">
+              <CheckCircle className="w-4 h-4 sm:hidden" strokeWidth={ICON_STROKE} />
+              <span className="hidden sm:inline">Selesaikan</span>
             </button>
           )}
           <div className="relative" ref={menuRef}>
-            <button 
+            <button
               onClick={() => setShowMenu(!showMenu)}
-              className="p-2.5 hover:bg-white/10 rounded-xl transition-all duration-200 hover:scale-105"
+              className="w-9 h-9 flex items-center justify-center text-ink-2 hover:bg-surface-raised rounded-lg transition-colors duration-150"
+              aria-label="Menu lainnya"
             >
-              <MoreVertical className="w-5 h-5" />
+              <MoreVertical className="w-5 h-5" strokeWidth={ICON_STROKE} />
             </button>
-            
+
             {/* Dropdown Menu */}
             {showMenu && (
-              <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-soft border border-saas-border overflow-hidden z-50">
+              <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-float border border-line p-1 z-50">
                 <button
                   onClick={() => {
                     setShowMenu(false);
                     setShowLabelsModal(true);
                   }}
-                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-all duration-200 text-left text-gray-700"
+                  className="w-full flex items-center gap-2 h-9 px-3 rounded-lg hover:bg-surface-raised transition-colors duration-150 text-left text-sm text-ink"
                 >
-                  <Tag className="w-4 h-4" />
-                  <span className="font-medium">Manage Labels</span>
+                  <Tag className="w-4 h-4 text-ink-3" strokeWidth={ICON_STROKE} />
+                  <span>Kelola label</span>
                 </button>
               </div>
             )}
@@ -326,25 +331,25 @@ export default function ChatPanel({
       <div
         ref={messagesContainerRef}
         onScroll={handleScroll}
-        className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6"
+        className="flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6"
       >
         {loading ? (
           <div className="flex items-center justify-center h-full">
             <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-4 border-saas-primary-blue border-t-transparent mx-auto mb-3"></div>
-              <p className="text-gray-500 font-medium">Loading messages...</p>
+              <div className="animate-spin rounded-full h-6 w-6 border-2 border-accent border-t-transparent mx-auto mb-3"></div>
+              <p className="text-sm text-ink-3">Memuat pesan</p>
             </div>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex items-center justify-center h-full">
-            <p className="text-gray-500 font-medium">No messages yet</p>
+            <p className="text-sm text-ink-3">Belum ada pesan</p>
           </div>
         ) : (
           <>
             {hasMoreMessages && <div ref={topSentinelRef} className="h-1" />}
             {loadingMoreMessages && (
               <div className="py-3 flex justify-center">
-                <div className="animate-spin rounded-full h-5 w-5 border-2 border-saas-primary-blue border-t-transparent"></div>
+                <div className="animate-spin rounded-full h-5 w-5 border-2 border-accent border-t-transparent"></div>
               </div>
             )}
             {messages.map((message, index) => {
@@ -370,12 +375,10 @@ export default function ChatPanel({
               );
             })}
             {typingIndicator && (
-              <div className="px-4 mb-3">
-                <div className="bg-white max-w-[70%] rounded-2xl px-5 py-3 shadow-soft-sm border border-saas-border">
-                  <p className="text-sm text-gray-600 italic font-medium">
-                    {typingIndicator.agentName} is typing...
-                  </p>
-                </div>
+              <div className="mb-2">
+                <span className="inline-block bg-white border border-line rounded-xl px-3 py-2 text-sm text-ink-3">
+                  {typingIndicator.agentName} sedang mengetik
+                </span>
               </div>
             )}
             <div ref={messagesEndRef} />
@@ -387,44 +390,29 @@ export default function ChatPanel({
       {showScrollButton && (
         <button
           onClick={() => scrollToBottom()}
-          className="absolute bottom-28 right-8 bg-gradient-to-br from-saas-primary-blue to-saas-secondary-blue text-white rounded-2xl p-4 shadow-soft hover:shadow-lg transition-all duration-200 hover:scale-105"
+          aria-label="Ke pesan terbaru"
+          className="absolute bottom-28 right-6 w-9 h-9 rounded-full bg-white border border-line shadow-float text-ink-2 flex items-center justify-center hover:bg-surface-raised transition-colors duration-150 ease-out"
         >
-          <svg
-            className="w-5 h-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M19 9l-7 7-7-7"
-            />
-          </svg>
+          <ChevronDown className="w-5 h-5" strokeWidth={ICON_STROKE} />
         </button>
       )}
 
       {/* Message Input */}
       {isWindowExpired && conversation.status !== 'RESOLVED' ? (
-        <div className="px-6 py-4 bg-white border-t border-saas-border flex items-center justify-between gap-4">
-          <p className="text-sm text-gray-500">
-            The{' '}
+        <div className="px-4 md:px-6 py-3 bg-white border-t border-line flex items-center justify-between gap-4">
+          <p className="text-sm text-ink-2">
             <a
               href="https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages#customer-service-window"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-saas-primary-blue underline"
+              className="text-accent-strong underline underline-offset-2"
             >
-              customer service window
+              Jendela layanan pelanggan
             </a>{' '}
-            has expired. You can send a broadcast to start the conversation.
+            sudah lewat 24 jam. Kirim broadcast untuk memulai percakapan lagi.
           </p>
-          <button
-            onClick={() => setShowSendTemplateModal(true)}
-            className="shrink-0 bg-[#2d9c8f] hover:bg-[#258577] text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all"
-          >
-            Send Broadcast
+          <button onClick={() => setShowSendTemplateModal(true)} className={`shrink-0 ${PRIMARY_BUTTON}`}>
+            Kirim broadcast
           </button>
         </div>
       ) : (
@@ -465,7 +453,7 @@ export default function ChatPanel({
       {/* Send CSAT link confirmation */}
       <ConfirmDialog
         isOpen={showCsatConfirm}
-        title="Kirim Penilaian"
+        title="Kirim penilaian"
         message="Kirim link penilaian ke pelanggan ini?"
         confirmText="Kirim"
         onCancel={() => setShowCsatConfirm(false)}

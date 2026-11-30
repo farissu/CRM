@@ -5,11 +5,13 @@ import { Download } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import DashboardCard, { EmptyState } from './DashboardCard';
-import { formatNumber, initials } from './dashboardFormat';
+import Avatar from '@/components/ui/Avatar';
+import { formatNumber } from './dashboardFormat';
 import { contactApi } from '@/lib/api';
 import type { Conversation, Label } from '@/types';
 
 const MAX_VISIBLE_CONTACTS = 8;
+const MAX_VISIBLE_LABELS = 2;
 const UNLABELED = 'UNLABELED';
 
 interface ContactRow {
@@ -85,17 +87,18 @@ export default function RecentContacts({ conversations, labels, totalContacts, n
 
   return (
     <DashboardCard
-      title="Kontak Terbaru"
-      subtitle={`${formatNumber(totalContacts)} kontak · ${formatNumber(newContacts)} baru (${periodLabel})`}
+      title="Kontak terbaru"
+      subtitle={`${formatNumber(totalContacts)} kontak · ${formatNumber(newContacts)} baru ${periodLabel}`}
       headerRight={
         <div className="flex items-center gap-2 shrink-0">
           <select
             value={labelId}
             onChange={(e) => setLabelId(e.target.value)}
-            className="text-sm border border-saas-border rounded-lg px-3 py-1.5 text-saas-text-primary focus:outline-none focus:ring-2 focus:ring-blue-500"
+            aria-label="Filter label"
+            className="h-9 text-sm bg-white border border-line rounded-lg px-3 text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
           >
-            <option value="">Semua Kontak</option>
-            <option value={UNLABELED}>Tanpa Label</option>
+            <option value="">Semua kontak</option>
+            <option value={UNLABELED}>Tanpa label</option>
             {labels.map((label) => (
               <option key={label.id} value={label.id}>{label.name}</option>
             ))}
@@ -104,10 +107,10 @@ export default function RecentContacts({ conversations, labels, totalContacts, n
             type="button"
             onClick={handleExport}
             disabled={exporting}
-            className="flex items-center gap-1.5 text-sm font-semibold bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+            className="h-9 flex items-center gap-1.5 text-sm font-medium bg-white border border-line text-ink px-3 rounded-lg hover:bg-surface-raised disabled:opacity-50 transition-colors duration-150 ease-out"
           >
-            <Download className="w-4 h-4" />
-            <span className="hidden sm:inline">{exporting ? 'Mengunduh...' : 'Ekspor'}</span>
+            <Download className="w-4 h-4 text-ink-2" strokeWidth={1.5} />
+            <span className="hidden sm:inline">{exporting ? 'Mengunduh' : 'Ekspor'}</span>
           </button>
         </div>
       }
@@ -117,14 +120,14 @@ export default function RecentContacts({ conversations, labels, totalContacts, n
         <EmptyState message="Tidak ada kontak untuk filter ini" heightClassName="h-24" />
       ) : (
         <>
-          <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-8 divide-y divide-line md:divide-y-0">
             {rows.slice(0, MAX_VISIBLE_CONTACTS).map((row) => (
               <ContactItem key={row.id} row={row} />
             ))}
           </ul>
           {rows.length > MAX_VISIBLE_CONTACTS && (
-            <p className="text-xs text-gray-400 mt-3 text-center">
-              Menampilkan {MAX_VISIBLE_CONTACTS} dari {formatNumber(rows.length)} kontak, gunakan Ekspor untuk daftar lengkap.
+            <p className="text-xs text-ink-3 mt-4">
+              Menampilkan {MAX_VISIBLE_CONTACTS} dari {formatNumber(rows.length)} kontak · ekspor untuk daftar lengkap
             </p>
           )}
         </>
@@ -135,31 +138,26 @@ export default function RecentContacts({ conversations, labels, totalContacts, n
 
 function ContactItem({ row }: { row: ContactRow }) {
   return (
-    <li className="flex items-center justify-between gap-3 p-3 bg-saas-bg rounded-xl">
+    <li className="flex items-center justify-between gap-3 h-14 md:border-b md:border-line">
       <div className="flex items-center gap-3 min-w-0">
-        <div className="w-9 h-9 rounded-full bg-saas-200 text-saas-800 flex items-center justify-center text-xs font-bold shrink-0">
-          {initials(row.name)}
-        </div>
+        <Avatar name={row.name} size="sm" />
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-saas-text-primary truncate">{row.name}</p>
-          <div className="flex items-center gap-1 mt-0.5 overflow-hidden">
+          <p className="text-sm text-ink truncate">{row.name}</p>
+          <div className="flex items-center gap-3 overflow-hidden">
             {row.labels.length > 0 ? (
-              row.labels.slice(0, 2).map((label) => (
-                <span
-                  key={label.id}
-                  className="px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap"
-                  style={{ backgroundColor: `${label.color}20`, color: label.color }}
-                >
+              row.labels.slice(0, MAX_VISIBLE_LABELS).map((label) => (
+                <span key={label.id} className="inline-flex items-center gap-1 text-[11px] text-ink-2 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: label.color }} aria-hidden />
                   {label.name}
                 </span>
               ))
             ) : (
-              <span className="text-xs text-gray-400">{row.phoneNumber}</span>
+              <span className="font-mono text-[11px] text-ink-3">{row.phoneNumber}</span>
             )}
           </div>
         </div>
       </div>
-      <span className="text-xs text-gray-500 whitespace-nowrap">
+      <span className="font-mono text-[11px] text-ink-3 whitespace-nowrap">
         {formatDistanceToNow(new Date(row.lastMessageAt), { addSuffix: true, locale: idLocale })}
       </span>
     </li>
