@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MoreVertical, Tag, Star, ChevronLeft, CheckCircle, UserPlus, ChevronDown, MessageSquare, Info } from 'lucide-react';
 import type { Agent, Conversation, Message } from '@/types';
 import MessageBubble from './MessageBubble';
@@ -11,6 +11,7 @@ import ChannelIcon from '../common/ChannelIcon';
 import Avatar from '../ui/Avatar';
 import WaitingStamp from '../ui/WaitingStamp';
 import { isAwaitingReply } from '@/lib/waiting';
+import { useInfoPanelVisibility } from '@/hooks/useInfoPanelVisibility';
 
 // Helper function to format date for separator
 function formatDateSeparator(date: Date): string {
@@ -116,9 +117,8 @@ export default function ChatPanel({
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [showLabelsModal, setShowLabelsModal] = useState(false);
-  // Stays open across conversation switches so agents can skim customers one after another.
-  const [showInfoPanel, setShowInfoPanel] = useState(false);
-  const closeInfoPanel = useCallback(() => setShowInfoPanel(false), []);
+  // Open by default on wide screens; stays open across conversation switches.
+  const infoPanel = useInfoPanelVisibility();
   const [showSendTemplateModal, setShowSendTemplateModal] = useState(false);
   const [sendingCsat, setSendingCsat] = useState(false);
   const [showCsatConfirm, setShowCsatConfirm] = useState(false);
@@ -246,7 +246,7 @@ export default function ChatPanel({
             )}
             <button
               type="button"
-              onClick={() => setShowInfoPanel(true)}
+              onClick={infoPanel.open}
               className="relative flex-shrink-0 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
               aria-label="Lihat info pelanggan"
             >
@@ -258,7 +258,7 @@ export default function ChatPanel({
             <div className="flex flex-col justify-center min-w-0">
               <button
                 type="button"
-                onClick={() => setShowInfoPanel(true)}
+                onClick={infoPanel.open}
                 className="text-left text-base font-medium text-ink leading-6 truncate hover:underline underline-offset-2"
                 title="Lihat info pelanggan"
               >
@@ -331,7 +331,7 @@ export default function ChatPanel({
                   <button
                     onClick={() => {
                       setShowMenu(false);
-                      setShowInfoPanel(true);
+                      infoPanel.open();
                     }}
                     className="w-full flex items-center gap-2 h-9 px-3 rounded-lg hover:bg-surface-raised transition-colors duration-150 text-left text-sm text-ink"
                   >
@@ -497,10 +497,10 @@ export default function ChatPanel({
         />
       </div>
 
-      {showInfoPanel && (
+      {infoPanel.isOpen && (
         <CustomerInfoPanel
           conversation={conversation}
-          onClose={closeInfoPanel}
+          onClose={infoPanel.close}
           onManageLabels={() => setShowLabelsModal(true)}
         />
       )}
