@@ -49,7 +49,7 @@ export default function CustomerInfoPanel({ conversation, onClose, onManageLabel
       className={clsx(
         'absolute inset-0 z-30 flex flex-col bg-white',
         'md:left-auto md:w-[360px] md:border-l md:border-line md:shadow-float',
-        'xl:static xl:z-auto xl:h-full xl:flex-shrink-0 xl:shadow-none',
+        'min-[1200px]:static min-[1200px]:z-auto min-[1200px]:h-full min-[1200px]:flex-shrink-0 min-[1200px]:shadow-none',
       )}
     >
       <div className="h-16 px-5 border-b border-line flex items-center justify-between gap-3 flex-shrink-0">

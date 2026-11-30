@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 const STORAGE_KEY = 'customerInfoPanel';
-/** Matches Tailwind's `xl`, where the panel sits beside the chat instead of covering it. */
-const SIDE_BY_SIDE_QUERY = '(min-width: 1280px)';
+/** Keep in sync with the `min-[1200px]:` classes in CustomerInfoPanel: from here the panel sits beside the chat. */
+const SIDE_BY_SIDE_QUERY = '(min-width: 1200px)';
 
 interface InfoPanelVisibility {
   isOpen: boolean;
@@ -27,9 +27,16 @@ export function useInfoPanelVisibility(): InfoPanelVisibility {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    const isWide = window.matchMedia(SIDE_BY_SIDE_QUERY).matches;
-    const wasClosed = localStorage.getItem(STORAGE_KEY) === 'closed';
-    setIsOpen(isWide && !wasClosed);
+    const media = window.matchMedia(SIDE_BY_SIDE_QUERY);
+    const wasClosed = () => localStorage.getItem(STORAGE_KEY) === 'closed';
+    setIsOpen(media.matches && !wasClosed());
+
+    // Widening the window past the breakpoint opens it too, unless the agent closed it.
+    const handleChange = (event: MediaQueryListEvent) => {
+      if (event.matches && !wasClosed()) setIsOpen(true);
+    };
+    media.addEventListener('change', handleChange);
+    return () => media.removeEventListener('change', handleChange);
   }, []);
 
   const open = useCallback(() => {

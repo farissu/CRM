@@ -222,6 +222,9 @@ export default function ChatPanel({
   }
 
   const contactName = conversation.contact.name || conversation.contact.phoneNumber;
+  // With the info panel beside the chat, header buttons go icon-only until there's room for their text.
+  const buttonLabelClass = infoPanel.isOpen ? 'hidden min-[1500px]:inline' : 'hidden sm:inline';
+  const resolveIconClass = infoPanel.isOpen ? 'w-4 h-4 min-[1500px]:hidden' : 'w-4 h-4 sm:hidden';
   const showPhone = Boolean(conversation.contact.name);
 
   const lastInboundMessage = [...messages].reverse().find(m => m.direction === 'INBOUND');
@@ -293,27 +296,28 @@ export default function ChatPanel({
                 disabled={assigning}
                 className={SECONDARY_BUTTON}
                 aria-label="Ambil alih"
+                title="Ambil alih"
               >
                 <UserPlus className="w-4 h-4 text-ink-2" strokeWidth={ICON_STROKE} />
-                <span className="hidden sm:inline">{assigning ? 'Mengambil alih' : 'Ambil alih'}</span>
+                <span className={buttonLabelClass}>{assigning ? 'Mengambil alih' : 'Ambil alih'}</span>
               </button>
             )}
             {onSendCsat && (
               <button
                 onClick={() => setShowCsatConfirm(true)}
                 disabled={sendingCsat || isWindowExpired}
-                title={isWindowExpired ? 'Jendela layanan pelanggan sudah lewat 24 jam, pesan baru tidak bisa dikirim' : undefined}
+                title={isWindowExpired ? 'Jendela layanan pelanggan sudah lewat 24 jam, pesan baru tidak bisa dikirim' : 'Kirim penilaian'}
                 className={SECONDARY_BUTTON}
                 aria-label="Kirim penilaian"
               >
                 <Star className="w-4 h-4 text-ink-2" strokeWidth={ICON_STROKE} />
-                <span className="hidden sm:inline">{sendingCsat ? 'Mengirim' : 'Kirim penilaian'}</span>
+                <span className={buttonLabelClass}>{sendingCsat ? 'Mengirim' : 'Kirim penilaian'}</span>
               </button>
             )}
             {conversation.status === 'OPEN' && onResolveConversation && (
-              <button onClick={onResolveConversation} className={PRIMARY_BUTTON} aria-label="Selesaikan">
-                <CheckCircle className="w-4 h-4 sm:hidden" strokeWidth={ICON_STROKE} />
-                <span className="hidden sm:inline">Selesaikan</span>
+              <button onClick={onResolveConversation} className={PRIMARY_BUTTON} aria-label="Selesaikan" title="Selesaikan">
+                <CheckCircle className={resolveIconClass} strokeWidth={ICON_STROKE} />
+                <span className={buttonLabelClass}>Selesaikan</span>
               </button>
             )}
             <div className="relative" ref={menuRef}>
