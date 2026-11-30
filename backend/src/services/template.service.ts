@@ -2,7 +2,7 @@ import axios from 'axios';
 import { PrismaClient, TemplateCategory, TemplateStatus } from '@prisma/client';
 
 const prisma = new PrismaClient();
-const GRAPH_API_URL = 'https://graph.facebook.com/v19.0';
+import { GRAPH_API_URL } from '../config/graph';
 
 export interface TemplateComponent {
   type: 'HEADER' | 'BODY' | 'FOOTER' | 'BUTTONS' | 'CAROUSEL';

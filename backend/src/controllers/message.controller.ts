@@ -5,10 +5,12 @@ import sharp from 'sharp';
 import { MessageStatus, Channel } from '@prisma/client';
 import { dedupeCaseInsensitive } from '../utils/error-format.util';
 import { messageService } from '../services/message.service';
+import { instagramService } from '../services/instagram.service';
 import { templateService, TemplateWebhookValue } from '../services/template.service';
 import { mediaService } from '../services/media.service';
 import { storageService } from '../services/storage.service';
 import { GCS_FOLDER_PREFIX } from '../config/storage';
+import { GRAPH_API_URL } from '../config/graph';
 import prisma from '../config/database';
 
 const MESSAGE_TYPE_BY_MIME_PREFIX: Array<[string, string]> = [
@@ -264,13 +266,31 @@ async function processInstagramMessage(event: InstagramMessagingEvent) {
   const attachment = message.attachments?.[0];
   const messageType = attachment ? INSTAGRAM_ATTACHMENT_TYPE_MAP[attachment.type] ?? 'document' : 'text';
 
+  // Instagram attachment URLs (lookaside CDN) expire, so archive the file in our own
+  // storage like WhatsApp media; fall back to the raw URL if the download fails.
+  let mediaUrl = attachment?.payload?.url;
+  let mediaType: string | undefined;
+  if (mediaUrl && attachment && INSTAGRAM_ATTACHMENT_TYPE_MAP[attachment.type]) {
+    try {
+      const saved = await mediaService.downloadFromUrlAndSave(mediaUrl);
+      mediaUrl = saved.objectPath;
+      mediaType = saved.mimeType;
+    } catch (err: unknown) {
+      console.warn(`[instagram] media download failed for ${message.mid}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  const contactName = await instagramService.getDisplayName(sender.id);
+
   await messageService.receiveMessage({
     phoneNumber: sender.id,
     text: message.text ?? '',
+    contactName,
     timestamp: event.timestamp ? new Date(event.timestamp) : undefined,
     messageType,
     externalId: message.mid,
-    mediaUrl: attachment?.payload?.url,
+    mediaUrl,
+    mediaType,
     channel: Channel.INSTAGRAM,
   });
 }
@@ -513,7 +533,7 @@ export class MessageController {
 
     try {
       const metaRes = await axios.get<{ url: string; mime_type: string }>(
-        `https://graph.facebook.com/v19.0/${req.params.mediaId}`,
+        `${GRAPH_API_URL}/${req.params.mediaId}`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
       const { url, mime_type } = metaRes.data;

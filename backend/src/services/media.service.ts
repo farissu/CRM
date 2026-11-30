@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { storageService } from './storage.service';
+import { GRAPH_API_URL } from '../config/graph';
 
 export class MediaService {
   async downloadAndSave(mediaId: string, mimeType?: string): Promise<string> {
@@ -7,7 +8,7 @@ export class MediaService {
     if (!accessToken) throw new Error('WHATSAPP_ACCESS_TOKEN not configured');
 
     const metaRes = await axios.get<{ url: string; mime_type: string }>(
-      `https://graph.facebook.com/v19.0/${mediaId}`,
+      `${GRAPH_API_URL}/${mediaId}`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
     const { url, mime_type } = metaRes.data;

@@ -2,7 +2,7 @@ import axios from 'axios';
 import FormData from 'form-data';
 import { dedupeCaseInsensitive } from '../utils/error-format.util';
 
-const GRAPH_API_URL = 'https://graph.facebook.com/v19.0';
+import { GRAPH_API_URL } from '../config/graph';
 
 const SUPPORTED_MEDIA_MIME_TYPES = new Set<string>([
   'image/jpeg', 'image/png', 'image/webp',

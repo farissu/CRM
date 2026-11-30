@@ -3,6 +3,7 @@ import multer from 'multer';
 import { messageController } from '../controllers/message.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { apiKeyAuth } from '../middleware/apiKeyAuth';
+import { verifyMetaSignature } from '../middleware/metaSignature';
 import { validate } from '../middleware/validate.middleware';
 import { sendMessageSchema, sendExternalMessageSchema, reactMessageSchema } from '../schemas';
 
@@ -16,11 +17,11 @@ const upload = multer({
 
 // WhatsApp Cloud API webhook endpoints (no JWT — called by Meta)
 router.get('/webhooks/whatsapp', (req, res) => messageController.verifyWebhook(req, res));
-router.post('/webhooks/whatsapp', (req, res) => messageController.handleWebhook(req, res));
+router.post('/webhooks/whatsapp', verifyMetaSignature, (req, res) => messageController.handleWebhook(req, res));
 
 // Instagram Messaging API webhook endpoints (no JWT — called by Meta)
 router.get('/webhooks/instagram', (req, res) => messageController.verifyInstagramWebhook(req, res));
-router.post('/webhooks/instagram', (req, res) => messageController.handleInstagramWebhook(req, res));
+router.post('/webhooks/instagram', verifyMetaSignature, (req, res) => messageController.handleInstagramWebhook(req, res));
 
 // External integrations (n8n, scripts, etc.) — API key auth, not JWT.
 // Sent messages are stored and appear in the dashboard like any other outbound message.

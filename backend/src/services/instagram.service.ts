@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { dedupeCaseInsensitive } from '../utils/error-format.util';
 
-const GRAPH_API_URL = 'https://graph.facebook.com/v19.0';
+import { GRAPH_API_URL } from '../config/graph';
 
 interface SendMessageParams {
   to: string;
@@ -14,6 +14,13 @@ interface MetaMessageResponse {
   recipient_id: string;
   message_id: string;
 }
+
+interface InstagramProfile {
+  name?: string;
+  username?: string;
+}
+
+const PROFILE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 interface MetaApiError {
   message?: string;
@@ -46,6 +53,36 @@ export class InstagramService {
 
   private get accessToken(): string {
     return process.env.INSTAGRAM_PAGE_ACCESS_TOKEN || '';
+  }
+
+  private profileCache = new Map<string, { name?: string; expiresAt: number }>();
+
+  /**
+   * Resolves an Instagram-scoped user ID (IGSID) to a display name ("Name (@username)").
+   * Returns undefined on any failure so an inbound message is never dropped because
+   * of a profile lookup; results are cached for 24h to avoid a Graph call per message.
+   */
+  async getDisplayName(igsid: string): Promise<string | undefined> {
+    const cached = this.profileCache.get(igsid);
+    if (cached && cached.expiresAt > Date.now()) return cached.name;
+    if (!this.accessToken) return undefined;
+
+    try {
+      const { data } = await axios.get<InstagramProfile>(`${GRAPH_API_URL}/${igsid}`, {
+        params: { fields: 'name,username' },
+        headers: { Authorization: `Bearer ${this.accessToken}` },
+        timeout: 5000,
+      });
+      const name = data.name && data.username
+        ? `${data.name} (@${data.username})`
+        : data.name || (data.username ? `@${data.username}` : undefined);
+      this.profileCache.set(igsid, { name, expiresAt: Date.now() + PROFILE_CACHE_TTL_MS });
+      return name;
+    } catch (err: unknown) {
+      const detail = axios.isAxiosError(err) ? JSON.stringify(err.response?.data?.error ?? err.message) : String(err);
+      console.warn(`[instagram] profile lookup failed for ${igsid}: ${detail}`);
+      return undefined;
+    }
   }
 
   async sendMessage(params: SendMessageParams): Promise<string> {
