@@ -155,3 +155,7 @@ export const createComplaintExternalSchema = z.object({
   name: z.string().optional(),
   type: z.string().min(1, 'type is required'),
 });
+
+export const contactIdParamsSchema = z.object({
+  id: z.string().uuid(),
+});

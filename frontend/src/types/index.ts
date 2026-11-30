@@ -367,3 +367,62 @@ export interface AgentPerformanceStats {
   };
   agents: AgentPerformanceRow[];
 }
+
+// ---- Contact insights (inbox "Info pelanggan" side panel) ----
+
+export type ContactSource = 'BROADCAST' | 'CUSTOMER' | 'AGENT' | 'UNKNOWN';
+
+export type BroadcastDeliveryStatus = 'PENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
+
+export type ContactActivityKind =
+  | 'CONTACT_CREATED'
+  | 'FIRST_CHAT'
+  | 'LAST_INBOUND'
+  | 'CONVERSATION_STARTED'
+  | 'CONVERSATION_RESOLVED'
+  | 'BROADCAST_RECEIVED'
+  | 'BROADCAST_FAILED'
+  | 'LABEL_ADDED';
+
+export interface ContactActivity {
+  id: string;
+  kind: ContactActivityKind;
+  at: string;
+  title: string;
+  detail: string | null;
+}
+
+export interface ContactBroadcastEntry {
+  id: string;
+  broadcastId: string;
+  broadcastName: string;
+  templateName: string;
+  status: BroadcastDeliveryStatus;
+  at: string;
+  error: string | null;
+}
+
+export interface ContactInsights {
+  contact: {
+    id: string;
+    name: string | null;
+    phoneNumber: string;
+    email: string | null;
+    channel: Channel;
+    createdAt: string;
+  };
+  source: ContactSource;
+  session: {
+    isActive: boolean;
+    lastInboundAt: string | null;
+    expiresAt: string | null;
+  };
+  assignedAgent: { id: string; name: string } | null;
+  stats: {
+    conversations: number;
+    inboundMessages: number;
+    outboundMessages: number;
+  };
+  broadcasts: ContactBroadcastEntry[];
+  activities: ContactActivity[];
+}

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { Conversation, ConversationsResponse, MessagesResponse, Message, Label, QuickReply, Agent, Company, Contact, MessageTemplate, TemplateCategory, TemplateComponent, Complaint, Broadcast, BroadcastsResponse, DashboardStats, DashboardDateRange, AgentStatus, AgentStatusSummary, AgentStatusHistoryResponse, AgentPerformanceStats, AutoReplySettings, DashboardPeriod, Channel } from '@/types';
+import type { Conversation, ConversationsResponse, MessagesResponse, Message, Label, QuickReply, Agent, Company, Contact, MessageTemplate, TemplateCategory, TemplateComponent, Complaint, Broadcast, BroadcastsResponse, DashboardStats, DashboardDateRange, AgentStatus, AgentStatusSummary, AgentStatusHistoryResponse, AgentPerformanceStats, AutoReplySettings, DashboardPeriod, Channel, ContactInsights } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -146,6 +146,11 @@ export const labelApi = {
 };
 
 export const contactApi = {
+  getInsights: async (contactId: string): Promise<ContactInsights> => {
+    const response = await api.get(`/contacts/${encodeURIComponent(contactId)}/insights`);
+    return response.data;
+  },
+
   exportContacts: async (labelId?: string): Promise<Blob> => {
     const response = await api.get('/contacts/export', {
       params: labelId ? { labelId } : undefined,
