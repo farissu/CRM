@@ -121,6 +121,11 @@ export const updateAutoReplySettingsSchema = z.object({
   endTime: timeStringSchema,
 });
 
+export const updateAutoFollowUpSettingsSchema = z.object({
+  isEnabled: z.boolean(),
+  templateId: z.string().uuid().nullable(),
+});
+
 export const createComplaintSchema = z.object({
   conversationId: z.string().min(1, 'conversationId is required'),
   type: z.string().min(1, 'type is required'),

@@ -61,3 +61,26 @@ export function extractCarouselCardsMedia(components: unknown): CarouselCardMedi
   }
   return media;
 }
+
+function substituteVariables(text: string, variables: Record<string, string>): string {
+  return text.replace(/\{\{(\d+)\}\}/g, (_, n: string) => variables[n] ?? `{{${n}}}`);
+}
+
+/**
+ * Renders the message text as the recipient actually received it on WhatsApp
+ * (header + body + footer, with {{n}} placeholders substituted), instead of a
+ * generic "[Broadcast] <template name>" placeholder.
+ */
+export function renderTemplateText(components: unknown, variables: Record<string, string>): string {
+  const list = (components as RenderableComponent[] | null) ?? [];
+  const header = list.find(c => c.type === 'HEADER' && c.format === 'TEXT');
+  const body = list.find(c => c.type === 'BODY');
+  const footer = list.find(c => c.type === 'FOOTER');
+
+  const parts: string[] = [];
+  if (header?.text) parts.push(substituteVariables(header.text, variables));
+  if (body?.text) parts.push(substituteVariables(body.text, variables));
+  if (footer?.text) parts.push(footer.text);
+
+  return parts.join('\n\n');
+}

@@ -89,6 +89,14 @@ export interface AutoReplySettings {
   updatedAt: string | null;
 }
 
+export interface AutoFollowUpSettings {
+  isEnabled: boolean;
+  templateId: string | null;
+  enabledAt: string | null;
+  updatedAt: string | null;
+  template: Pick<MessageTemplate, 'id' | 'name' | 'language' | 'status' | 'category'> | null;
+}
+
 export type Channel = 'WHATSAPP' | 'INSTAGRAM';
 
 export interface Contact {

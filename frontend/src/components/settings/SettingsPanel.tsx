@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User, Bell, Tag, Building2, Users, Zap, MessageSquareText, Clock } from 'lucide-react';
+import { User, Bell, Tag, Building2, Users, Zap, MessageSquareText, Clock, Repeat } from 'lucide-react';
 import type { Agent } from '@/types';
 import PageHeader from '@/components/ui/PageHeader';
 import TabButton from './TabButton';
@@ -10,9 +10,10 @@ import LabelsTab from './tabs/LabelsTab';
 import QuickReplyTab from './tabs/QuickReplyTab';
 import ApiIntegrationTab from './tabs/ApiIntegrationTab';
 import AutoReplyTab from './tabs/AutoReplyTab';
+import AutoFollowUpTab from './tabs/AutoFollowUpTab';
 import { CARD, ICON, ICON_STROKE, SECTION_DESCRIPTION, SECTION_TITLE } from './formStyles';
 
-type SettingsTab = 'profile' | 'companies' | 'agents' | 'labels' | 'quick-reply' | 'auto-reply' | 'api-integration' | 'notifications';
+type SettingsTab = 'profile' | 'companies' | 'agents' | 'labels' | 'quick-reply' | 'auto-reply' | 'auto-follow-up' | 'api-integration' | 'notifications';
 
 interface SettingsPanelProps {
   agentName?: string;
@@ -37,6 +38,7 @@ const TAB_ENTRIES: TabEntry[] = [
   { tab: 'labels', label: 'Label', icon: <Tag className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: false },
   { tab: 'quick-reply', label: 'Balasan cepat', icon: <MessageSquareText className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: false },
   { tab: 'auto-reply', label: 'Balasan otomatis', icon: <Clock className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: false },
+  { tab: 'auto-follow-up', label: 'Follow-up otomatis', icon: <Repeat className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: false },
   { tab: 'api-integration', label: 'Integrasi API', icon: <Zap className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: true },
   { tab: 'notifications', label: 'Notifikasi', icon: <Bell className={ICON} strokeWidth={ICON_STROKE} />, isAdminOnly: true, isHidden: true },
 ];
@@ -77,6 +79,7 @@ export default function SettingsPanel({ agent, onProfileUpdate, defaultTab }: Se
           {activeTab === 'labels' && <LabelsTab />}
           {activeTab === 'quick-reply' && <QuickReplyTab />}
           {activeTab === 'auto-reply' && <AutoReplyTab />}
+          {activeTab === 'auto-follow-up' && <AutoFollowUpTab />}
           {!isPlainAgent && activeTab === 'api-integration' && <ApiIntegrationTab agent={agent} />}
           {!isPlainAgent && activeTab === 'notifications' && (
             <div className="max-w-3xl space-y-6">

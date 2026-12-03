@@ -8,7 +8,7 @@ import { broadcastService } from '../services/broadcast.service';
 import { applyDefaultOutboundLabel } from '../services/label.service';
 import { io } from '../index';
 import type { BroadcastJobData } from '../queues/broadcast.queue';
-import { extractHeaderMedia, hasMediaHeader, extractCarouselCardsMedia, hasCarousel } from '../utils/template-media.util';
+import { extractHeaderMedia, hasMediaHeader, extractCarouselCardsMedia, hasCarousel, renderTemplateText } from '../utils/template-media.util';
 
 const SEND_CONCURRENCY = 5;
 const RATE_LIMIT_BATCH_SIZE = 250;
@@ -23,36 +23,6 @@ interface RecipientToSend {
   phoneNumber: string;
   name: string | null;
   variables: unknown;
-}
-
-interface RenderableComponent {
-  type: string;
-  format?: string;
-  text?: string;
-  example?: { header_handle?: string[] };
-}
-
-function substituteVariables(text: string, variables: Record<string, string>): string {
-  return text.replace(/\{\{(\d+)\}\}/g, (_, n: string) => variables[n] ?? `{{${n}}}`);
-}
-
-/**
- * Renders the message text as the recipient actually received it on WhatsApp
- * (header + body + footer, with {{n}} placeholders substituted), instead of a
- * generic "[Broadcast] <template name>" placeholder.
- */
-function renderTemplateText(components: unknown, variables: Record<string, string>): string {
-  const list = (components as RenderableComponent[] | null) ?? [];
-  const header = list.find(c => c.type === 'HEADER' && c.format === 'TEXT');
-  const body = list.find(c => c.type === 'BODY');
-  const footer = list.find(c => c.type === 'FOOTER');
-
-  const parts: string[] = [];
-  if (header?.text) parts.push(substituteVariables(header.text, variables));
-  if (body?.text) parts.push(substituteVariables(body.text, variables));
-  if (footer?.text) parts.push(footer.text);
-
-  return parts.join('\n\n');
 }
 
 async function sendToRecipient(

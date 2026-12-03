@@ -120,24 +120,24 @@ model Company {
 }
 
 model Agent {
-  id          String    @id @default(uuid())
-  email       String    @unique
-  password    String
-  name        String
-  role        Role      @default(AGENT)
-  companyId   String
-  avatar      String?
-  phone       String?
-  isActive    Boolean   @default(true)
-  mustChangePassword Boolean @default(false)
-  lastLoginAt DateTime?
-  status          AgentStatus @default(OFFLINE)
-  statusUpdatedAt DateTime?
+  id                 String      @id @default(uuid())
+  email              String      @unique
+  password           String
+  name               String
+  role               Role        @default(AGENT)
+  companyId          String
+  avatar             String?
+  phone              String?
+  isActive           Boolean     @default(true)
+  mustChangePassword Boolean     @default(false)
+  lastLoginAt        DateTime?
+  status             AgentStatus @default(OFFLINE)
+  statusUpdatedAt    DateTime?
   // Flags an account as an AI/automation integration rather than a human agent, so
   // dashboards can report "replied by AI" vs "replied by a real agent" separately.
-  isBot       Boolean   @default(false)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  isBot              Boolean     @default(false)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
 
   company       Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
   conversations Conversation[]
@@ -224,6 +224,22 @@ model AutoReplySettings {
   @@map("auto_reply_settings")
 }
 
+// Single-row settings for the auto follow-up: a WhatsApp template sent to an
+// "Inbound"-labelled contact who went quiet for 2 hours after we (bot or agent) replied.
+model AutoFollowUpSettings {
+  id         String    @id @default("singleton")
+  isEnabled  Boolean   @default(false)
+  templateId String?
+  // When the feature was last switched on. Only replies sent after this are followed
+  // up, so turning it on doesn't message every old conversation at once.
+  enabledAt  DateTime?
+  updatedAt  DateTime  @updatedAt
+
+  template MessageTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@map("auto_follow_up_settings")
+}
+
 model ContactLabel {
   contactId String
   labelId   String
@@ -247,6 +263,9 @@ model Conversation {
   lastMessageText      String?
   lastMessageDirection MessageDirection?
   lastAutoReplyAt      DateTime?
+  // Set when the auto follow-up goes out, cleared when the customer writes again, so
+  // each silence gets one follow-up.
+  lastFollowUpAt       DateTime?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -282,11 +301,11 @@ model Message {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
-  conversation        Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender              Agent?              @relation(fields: [senderId], references: [id], onDelete: SetNull)
-  broadcastRecipient  BroadcastRecipient?
-  quotedMessage        Message?            @relation("MessageReplies", fields: [quotedMessageId], references: [id], onDelete: SetNull)
-  replies              Message[]           @relation("MessageReplies")
+  conversation       Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender             Agent?              @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  broadcastRecipient BroadcastRecipient?
+  quotedMessage      Message?            @relation("MessageReplies", fields: [quotedMessageId], references: [id], onDelete: SetNull)
+  replies            Message[]           @relation("MessageReplies")
 
   @@index([conversationId])
   @@index([timestamp])
@@ -308,8 +327,9 @@ model MessageTemplate {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
-  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  broadcasts Broadcast[]
+  company              Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  broadcasts           Broadcast[]
+  autoFollowUpSettings AutoFollowUpSettings[]
 
   @@unique([companyId, name, language])
   @@index([companyId])

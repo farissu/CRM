@@ -10,7 +10,7 @@ import prisma from '../config/database';
 import { whatsAppService } from './whatsapp.service';
 import { parseBroadcastExcel, buildExcelTemplate, type BroadcastExcelRow } from '../utils/excel.util';
 import { enqueueBroadcast, cancelBroadcastJob } from '../queues/broadcast.queue';
-import { extractHeaderMedia, hasMediaHeader, extractCarouselCardsMedia, hasCarousel } from '../utils/template-media.util';
+import { uploadTemplateMedia } from './templateMedia.service';
 
 export interface CreateBroadcastDto {
   companyId: string;
@@ -135,26 +135,7 @@ export class BroadcastService {
     });
     if (!template) throw new Error('Template not found');
 
-    let headerMedia: { format: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; id: string } | undefined;
-    if (hasMediaHeader(template.components)) {
-      const resolved = extractHeaderMedia(template.components);
-      if (!resolved) {
-        throw new Error('Template header media link is not ready yet — open WhatsApp Templates to refresh it, then try again.');
-      }
-      const mediaId = await whatsAppService.uploadMediaFromUrl(resolved.link, resolved.format);
-      headerMedia = { format: resolved.format, id: mediaId };
-    }
-
-    let carouselCards: Array<{ format: 'IMAGE' | 'VIDEO'; id: string }> | undefined;
-    if (hasCarousel(template.components)) {
-      const cardsMedia = extractCarouselCardsMedia(template.components);
-      if (!cardsMedia) {
-        throw new Error('Carousel card media link is not ready yet — open WhatsApp Templates to refresh it, then try again.');
-      }
-      carouselCards = await Promise.all(
-        cardsMedia.map(async card => ({ format: card.format, id: await whatsAppService.uploadMediaFromUrl(card.link, card.format) }))
-      );
-    }
+    const { headerMedia, carouselCards } = await uploadTemplateMedia(template.components);
 
     const waMessageId = await whatsAppService.sendTemplateMessage({
       to: params.to,

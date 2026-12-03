@@ -12,6 +12,7 @@ import broadcastRoutes from './broadcast.routes';
 import quickReplyRoutes from './quickReply.routes';
 import dashboardRoutes from './dashboard.routes';
 import autoReplyRoutes from './autoReply.routes';
+import autoFollowUpRoutes from './autoFollowUp.routes';
 
 const router = Router();
 
@@ -29,6 +30,7 @@ router.use('/broadcasts', broadcastRoutes);
 router.use('/quick-replies', quickReplyRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/auto-reply', autoReplyRoutes);
+router.use('/auto-follow-up', autoFollowUpRoutes);
 
 // Add messages routes under conversations for RESTful structure
 router.use('/conversations/:id/messages', (req, res, next) => {

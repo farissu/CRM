@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { Conversation, ConversationsResponse, MessagesResponse, Message, Label, QuickReply, Agent, Company, Contact, MessageTemplate, TemplateCategory, TemplateComponent, Complaint, Broadcast, BroadcastsResponse, DashboardStats, DashboardDateRange, AgentStatus, AgentStatusSummary, AgentStatusHistoryResponse, AgentPerformanceStats, AutoReplySettings, DashboardPeriod, Channel, ContactInsights } from '@/types';
+import type { Conversation, ConversationsResponse, MessagesResponse, Message, Label, QuickReply, Agent, Company, Contact, MessageTemplate, TemplateCategory, TemplateComponent, Complaint, Broadcast, BroadcastsResponse, DashboardStats, DashboardDateRange, AgentStatus, AgentStatusSummary, AgentStatusHistoryResponse, AgentPerformanceStats, AutoReplySettings, AutoFollowUpSettings, DashboardPeriod, Channel, ContactInsights } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -196,6 +196,21 @@ export const autoReplyApi = {
     endTime: string;
   }): Promise<{ settings: AutoReplySettings }> => {
     const response = await api.put('/auto-reply/settings', data);
+    return response.data;
+  },
+};
+
+export const autoFollowUpApi = {
+  getSettings: async (): Promise<{ settings: AutoFollowUpSettings }> => {
+    const response = await api.get('/auto-follow-up/settings');
+    return response.data;
+  },
+
+  updateSettings: async (data: {
+    isEnabled: boolean;
+    templateId: string | null;
+  }): Promise<{ settings: AutoFollowUpSettings }> => {
+    const response = await api.put('/auto-follow-up/settings', data);
     return response.data;
   },
 };

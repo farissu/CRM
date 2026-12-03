@@ -10,6 +10,7 @@ import { connectDatabase } from './config/database';
 import routes from './routes';
 import { registerPresenceHandlers } from './sockets/presence.socket';
 import './workers/broadcast.worker';
+import './workers/autoFollowUp.worker';
 
 // Load environment variables
 dotenv.config();

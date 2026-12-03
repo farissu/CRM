@@ -412,7 +412,9 @@ export class ConversationService {
       data: {
         lastMessageText: text,
         lastMessageAt: new Date(),
-        lastMessageDirection: direction
+        lastMessageDirection: direction,
+        // The customer wrote again, so a later silence may get a new auto follow-up.
+        ...(direction === MessageDirection.INBOUND && { lastFollowUpAt: null })
       }
     });
   }
